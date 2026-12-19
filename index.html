@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>درس روزانه</title>
+<meta name="claude:search" content="A Dari-language daily study app for a high school student. Short lesson cards with diagrams and examples, practice questions with instant feedback, and unit tests that unlock the next lesson. Stars, a daily streak and a study-time bar make it feel like a game.">
+<meta name="theme-color" content="#4f7cff">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#fff8ef;--card:#ffffff;--ink:#1f2340;--muted:#6b6f85;--line:#ece4d6;--accent:#4f7cff;--good:#16a34a;--bad:#e11d48;--soft:#eef2ff;--shadow:0 6px 18px rgba(31,35,64,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141625;--card:#1e2135;--ink:#eef0ff;--muted:#a3a7c2;--line:#2c3050;--soft:#262b48;--shadow:none}}
+:root[data-theme="dark"]{--bg:#141625;--card:#1e2135;--ink:#eef0ff;--muted:#a3a7c2;--line:#2c3050;--soft:#262b48;--shadow:none}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Vazirmatn","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;font-size:17px;line-height:1.9}
+#app{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.15rem;margin:1.2em 0 .5em}
+p{margin:.4em 0}.muted{color:var(--muted)}.small{font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.center{text-align:center}.big{font-size:3.2rem;line-height:1.2}
+.row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}.grow{flex:1;display:flex;flex-direction:column;text-align:right}
+.btn{font:inherit;border:0;border-radius:14px;padding:12px 18px;cursor:pointer;font-weight:700}
+.btn.primary{background:var(--accent);color:#fff}.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}.wide{display:block;width:100%;margin-top:10px}
+.back{font:inherit;background:none;border:0;color:var(--accent);cursor:pointer;padding:4px 0;font-weight:700}
+input{font:inherit;width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin:8px 0}
+input:focus{outline:none;border-color:var(--accent)}
+.welcome label{display:block;text-align:right;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.stat span{font-size:1.4rem}.stat b{font-size:1.3rem}.stat small{color:var(--muted);font-size:.75rem}
+.bar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:6px}.bar b{display:block;height:100%;background:linear-gradient(90deg,#ffb703,var(--accent));border-radius:99px;transition:width .4s}
+.bar.sm{height:6px}
+.subjects,.units,.steps{display:grid;gap:10px}
+@media (min-width:700px){.subjects{grid-template-columns:1fr 1fr}#app{padding:28px}}
+.subject,.unit,.step{font:inherit;color:inherit;display:flex;gap:12px;align-items:center;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;text-align:right;box-shadow:var(--shadow)}
+.subject{border-right:6px solid var(--c,var(--accent))}.subject small,.unit small,.step small{color:var(--muted);font-size:.8rem}
+.subject.soon{opacity:.55;cursor:default}.emo{font-size:1.8rem}.chev{font-size:1.6rem;color:var(--muted)}
+.unit:disabled,.step:disabled{opacity:.5;cursor:default}.unit.done{border-color:var(--good)}
+.badge{background:var(--soft);border-radius:99px;padding:2px 10px;font-size:.8rem;white-space:nowrap}.badge.good{background:#dcfce7;color:#166534}.badge.off{background:none}
+.hero{background:var(--c);color:#fff;border-radius:20px;padding:20px;text-align:center;margin:8px 0 14px}.hero .emo{font-size:2.6rem}
+.step .num{width:38px;height:38px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800}
+.step.done .num{background:var(--good);color:#fff}.step.open{border:2px solid var(--accent)}
+.dots{display:flex;gap:5px;justify-content:center;margin:8px 0}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--accent)}
+.lesson{min-height:240px}.lesson.ex{border:2px dashed #ffb703}
+.nav{justify-content:space-between}.nav .btn{flex:1}
+.fig{display:block;width:100%;max-width:320px;margin:8px auto;direction:ltr}
+.fig .ring{fill:none;stroke:var(--ink);stroke-width:2.5}.fig .ring2{fill:none;stroke:var(--accent);stroke-width:2.5}
+.fig .hl{stroke:#f97316;stroke-width:4;stroke-linecap:round}.fig .thin{stroke:var(--muted);stroke-width:2}
+.fig .dash{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4}.fig .fillhl{fill:#fdba74;opacity:.75}.fig .nofill{fill:none}
+.fig .lbl{fill:var(--ink);font-size:15px;font-family:sans-serif;font-weight:700}
+.q .qt{font-size:1.1rem;font-weight:600}
+.opt{font:inherit;display:block;width:100%;text-align:right;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--accent)}.opt.right{border-color:var(--good);background:#dcfce7;color:#14532d}.opt.wrong{border-color:var(--bad);background:#ffe4e6;color:#881337}
+.unitlbl{white-space:nowrap;color:var(--muted)}
+.fb{border-radius:14px;padding:10px 14px;margin-top:10px}.fb.good{background:#dcfce7;color:#14532d}.fb.bad{background:#fff1f2;color:#881337}
+.fb .muted{color:inherit;opacity:.85}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+.confetti i{position:absolute;top:-10px;width:9px;height:14px;border-radius:2px;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
+</style>
+</head>
+<body>
+<main id="app"><section class="card center"><div class="big">📚</div><p>در حال باز شدن…</p></section></main>
+<script src="config.js"></script>
+<script src="content-math9.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
