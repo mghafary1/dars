@@ -6,6 +6,5 @@ window.APP_CONFIG = {
   students: [{ id: 'somayaghafary', label: 'Somaya' }, { id: 'test', label: 'Test student (you)' }]
 };
 window.COMING_SOON = [
-  { emoji: '🔢', title: 'ریاضی صنف دهم' },
-  { emoji: '🧪', title: 'کیمیا صنف دهم' }
+  { emoji: '🔢', title: 'ریاضی صنف دهم' }
 ];
