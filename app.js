@@ -51,7 +51,7 @@
     for (const [id, u] of Object.entries(other.units || {})) {
       const m = out.units[id];
       if (!m) { out.units[id] = u; continue; }
-      m.lesson = m.lesson || u.lesson; m.practiced = m.practiced || u.practiced; m.passed = m.passed || u.passed;
+      m.read = m.read || u.read; m.lesson = m.lesson || u.lesson; m.practiced = m.practiced || u.practiced; m.passed = m.passed || u.passed;
       if (u.pDone > m.pDone) { m.pDone = u.pDone; m.pRight = u.pRight; }
       m.best = Math.max(m.best || 0, u.best || 0) || (m.best ?? u.best);
       const seen = new Set((m.tests || []).map(t => t.at));
@@ -348,7 +348,7 @@
     if (q.type === 'mc') document.querySelectorAll('.opt').forEach(b => b.onclick = () => finish(b.textContent === String(q.answer), b.textContent));
     else {
       const go = () => {
-        const raw = $('#num').value.trim().replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,]/g, '.');
+        const raw = $('#num').value.trim().replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/−/g, '-').replace(/[٫,]/g, '.');
         if (raw === '' || isNaN(Number(raw))) { $('#num').focus(); return; }
         finish(Math.abs(Number(raw) - Number(q.answer)) <= (q.tol || 0.01), raw);
       };
@@ -454,7 +454,10 @@
   }
 
   window.StudyApp = { home, P: () => P, syncNow };
-  document.addEventListener('DOMContentLoaded', async () => { home(); if (token()) { await pull(); if (P.name && $('#todaybar')) home(); syncNow(); } });
+  document.addEventListener('DOMContentLoaded', async () => {
+    // sign-ins from before usernames were saved: ask once more, so the test account can be recognised
+    if (token() && !localStorage.getItem('study-user-v1')) localStorage.removeItem(TOKEN_KEY);
+    home(); if (token()) { await pull(); if (P.name && $('#todaybar')) home(); syncNow(); } });
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
