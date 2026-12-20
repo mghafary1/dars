@@ -60,6 +60,7 @@ h2{font-size:18px;margin:0 0 10px}
 .primary{background:var(--accent);color:#fff;font-weight:800;width:100%;cursor:pointer;margin-top:14px}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.gal figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;padding-bottom:6px}.gal img{width:100%;display:block}.gal figcaption{font-size:12px;padding:6px 8px 0}.gal small{padding:0 8px}
 </style>
 </head>
 <body>
@@ -76,6 +77,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <script src="content-history10-read.js"></script>
 <script src="content-physics10.js"></script>
 <script src="content-chem10.js"></script>
+<script src="content-extra.js"></script>
 <script>
 {
   const CFG = window.APP_CONFIG || {};
@@ -196,8 +198,20 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       </section>
       <section class="grid two" style="margin-top:14px">
         <div class="card"><h2>Lesson path</h2><div class="path">${path}</div></div>
-        <div class="card"><h2>Recent mistakes</h2><div class="list">${mist || '<p class="muted">None yet.</p>'}</div></div>
-      </section>`;
+        <div class="card"><h2>Recent mistakes</h2><div class="list">${mist || '<p class="muted">None yet.</p>'}</div>
+          <p class="small muted">${(P.mistakes || []).length} questions are waiting in her review list; each comes back on later days until she gets it right on her own.</p></div>
+      </section>
+      <section class="card" style="margin-top:14px"><h2>🎨 Sketchbook</h2><div class="gal" id="gal"><p class="muted small">Loading drawings…</p></div></section>`;
+    sketches();
+  }
+  async function sketches() {
+    const g = $('gal'); if (!g) return;
+    let rows = [];
+    if (DEMO) rows = [];
+    else if (CFG.supabaseUrl && CFG.supabaseKey) { try { rows = await rpc('study_sketch_list', { p_token: localStorage.getItem(TK), p_student: student }) || []; } catch (e) { g.innerHTML = '<p class="muted small">Could not load drawings.</p>'; return; } }
+    const safe = rows.filter(r => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.image || ''));
+    g.innerHTML = safe.length ? safe.map(r => `<figure><img src="${r.image}" alt="Drawing" loading="lazy"><figcaption class="rtl">${esc(r.prompt || '')}</figcaption><small class="muted">${new Date(r.created_at).toLocaleDateString()}</small></figure>`).join('')
+      : '<p class="muted small">No drawings yet. When she sends a photo of a drawing from the Sketchbook page in her app, it shows here.</p>';
   }
 
   async function open() {

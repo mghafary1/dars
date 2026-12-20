@@ -62,6 +62,9 @@
       out.days[k] = !m ? d : { sec: Math.max(m.sec, d.sec), answered: Math.max(m.answered, d.answered), right: Math.max(m.right, d.right) };
     }
     out.stars = Math.max(a.stars || 0, b.stars || 0);
+    // notes: keep the newest copy of each note
+    out.notes = Object.assign({}, other.notes || {});
+    for (const [k, n] of Object.entries((a.updated >= b.updated ? a : b).notes || {})) if (!out.notes[k] || (n.u || 0) >= (out.notes[k].u || 0)) out.notes[k] = n;
     return out;
   }
   let syncTimer = null;
@@ -72,6 +75,7 @@
       const ok = await rpc('study_save', { p_token: token(), p_data: P });
       if (ok === false) { localStorage.removeItem(TOKEN_KEY); return; }
       P.lastSync = Date.now(); localStorage.setItem(KEY, JSON.stringify(P));
+      sendSketches();
     } catch (e) { /* offline: try again later */ }
   }
   async function pull() {
@@ -84,6 +88,7 @@
   addEventListener('online', syncNow);
 
   function login() {
+    showMenuButton(false);
     app().innerHTML = `
       <section class="card center welcome">
         <div class="big">🔐</div>
@@ -164,6 +169,7 @@
 
   // ---------- screens ----------
   function welcome() {
+    showMenuButton(false);
     app().innerHTML = `
       <section class="card center welcome">
         <div class="big">📚</div>
@@ -193,6 +199,7 @@
   function home() {
     if (online() && !token()) return login();
     if (!P.name) return welcome();
+    showMenuButton(true);
     const st = streak();
     const subs = subjects().map(s => {
       const list = allUnits(s), done = list.filter(u => U(u.id).passed).length;
@@ -260,13 +267,15 @@
         ${step(2 + n0, 'تمرین', x.practiced ? `تمام شد (${fa(x.pRight)} از ${fa(x.pDone)} درست)` : `${fa(PRACTICE_GOAL)} جواب درست بده`, pState, 'st2')}
         ${step(3 + n0, 'امتحان', x.best != null ? `بهترین نمره: ${fa(Math.round(x.best * 100))}٪` : `${fa(TEST_LEN)} سؤال، ${fa(60)}٪ برای قبولی`, tState, 'st3')}
       </div>
-      ${x.lesson ? '<button class="btn ghost wide" id="more">تمرین بیشتر</button>' : ''}`;
+      ${x.lesson ? '<button class="btn ghost wide" id="more">تمرین بیشتر</button>' : ''}
+      <button class="btn ghost wide" id="unote">📝 ${NOTES()['unit-' + u.id] ? 'یادداشت من برای این درس' : 'یادداشت برای این درس'}</button>`;
     $('#bk').onclick = () => subject(s.id);
     if (hasRead) $('#st0').onclick = () => reading(s, u);
     if (cState !== 'locked') $('#st1').onclick = () => lesson(s, u, 0);
     if (pState !== 'locked') $('#st2').onclick = () => practice(s, u);
     if (tState !== 'locked') $('#st3').onclick = () => test(s, u);
     const m = $('#more'); if (m) m.onclick = () => practice(s, u, true);
+    $('#unote').onclick = () => noteEditor('unit-' + u.id, u.title, () => unit(s, u));
   }
 
   // full reading with short check questions inside it
@@ -505,6 +514,193 @@
       $('#bk').onclick = home;
     };
     next();
+  }
+
+
+  // ================= menu: notes, encyclopedia, sketchbook =================
+  function menu() {
+    const old = $('#sheet'); if (old) { old.remove(); return; }
+    const due = dueNow().length;
+    const sh = document.createElement('div'); sh.id = 'sheet'; sh.className = 'sheet';
+    sh.innerHTML = `<div class="sheetbox">
+      <div class="row between"><b>☰ فهرست</b><button class="back" id="shx">✕</button></div>
+      <button class="mi" data-go="home">🏠 خانه</button>
+      <button class="mi" data-go="review">🔁 مرور امروز${due ? ` (${fa(Math.min(10, due))})` : ''}</button>
+      <button class="mi" data-go="notes">📝 یادداشت‌های من</button>
+      <button class="mi" data-go="ency">📚 دانشنامه</button>
+      <button class="mi" data-go="sketch">🎨 دفتر نقاشی</button>
+    </div>`;
+    document.body.appendChild(sh);
+    const close = () => sh.remove();
+    sh.onclick = (e) => { if (e.target === sh) close(); };
+    $('#shx').onclick = close;
+    sh.querySelectorAll('.mi').forEach(b => b.onclick = () => {
+      close(); const g = b.dataset.go;
+      if (g === 'home') home(); else if (g === 'review') (dueNow().length ? review() : home());
+      else if (g === 'notes') notes(); else if (g === 'ency') ency(); else if (g === 'sketch') sketch();
+      scrollTo(0, 0);
+    });
+  }
+  function showMenuButton(on) {
+    let b = $('#menubtn');
+    if (!b) { b = document.createElement('button'); b.id = 'menubtn'; b.className = 'menubtn'; b.setAttribute('aria-label', 'فهرست'); b.textContent = '☰'; b.onclick = menu; document.body.appendChild(b); }
+    b.hidden = !on;
+  }
+
+  // ---------- notes ----------
+  const NOTES = () => (P.notes = P.notes || {});
+  const unitById = (id) => { for (const s of subjects()) for (const u of allUnits(s)) if (u.id === id) return [s, u]; return [null, null]; };
+  function noteEditor(key, title, back) {
+    const n = NOTES()[key] || { t: '' };
+    app().innerHTML = `<button class="back" id="bk">› برگشت</button>
+      <h1>📝 ${esc(title)}</h1>
+      <textarea id="nt" class="notebox" placeholder="هر چه می‌خواهی یادت بماند این‌جا بنویس...">${esc(n.t || '')}</textarea>
+      <p class="small muted" id="ns">خودکار ذخیره می‌شود.</p>
+      ${n.t ? '<button class="btn ghost wide" id="ndel">پاک کردن این یادداشت</button>' : ''}`;
+    let tm = null;
+    const saveNote = () => { const t = $('#nt').value; if (t.trim()) NOTES()[key] = { t, u: Date.now(), title }; else delete NOTES()[key]; save(); $('#ns').textContent = 'ذخیره شد ✓'; };
+    $('#nt').oninput = () => { $('#ns').textContent = '...'; clearTimeout(tm); tm = setTimeout(saveNote, 600); };
+    $('#bk').onclick = () => { clearTimeout(tm); saveNote(); back(); };
+    const d = $('#ndel'); if (d) d.onclick = () => { if (!confirmDel()) return; delete NOTES()[key]; save(); back(); };
+  }
+  function confirmDel() { return window.confirm ? window.confirm('این یادداشت پاک شود؟') : true; }
+  function notes() {
+    const list = Object.entries(NOTES()).sort((a, b) => (b[1].u || 0) - (a[1].u || 0));
+    app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>📝 یادداشت‌های من</h1>
+      <p class="muted small">برای هر درس یادداشت بنویس، یا یک یادداشت آزاد. یادداشت‌ها در گوشی‌ات ذخیره می‌شوند و با انترنت به لپ‌تاپ هم می‌روند.</p>
+      <button class="btn primary wide" id="nnew">+ یادداشت تازه</button>
+      <div class="list">${list.map(([k, n]) => `<button class="notecard" data-k="${esc(k)}"><b>${esc(n.title || 'یادداشت')}</b>
+        <small>${esc(String(n.t).slice(0, 90))}${String(n.t).length > 90 ? '…' : ''}</small></button>`).join('') || '<p class="muted center">هنوز یادداشتی نداری.</p>'}</div>`;
+    $('#bk').onclick = home;
+    $('#nnew').onclick = () => noteEditor('free-' + Date.now(), 'یادداشت آزاد', notes);
+    document.querySelectorAll('.notecard').forEach(b => b.onclick = () => noteEditor(b.dataset.k, NOTES()[b.dataset.k].title || 'یادداشت', notes));
+  }
+
+  // ---------- encyclopedia ----------
+  const norm = (s) => String(s).replace(/<[^>]+>/g, ' ').replace(/[\u064B-\u065F\u0670\u200c\u2066\u2069]/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/[أإآ]/g, 'ا').toLowerCase();
+  let ENC = null;
+  function encIndex() {
+    if (ENC) return ENC;
+    ENC = [];
+    for (const s of subjects()) for (const u of allUnits(s)) {
+      let last = u.title;
+      (u.reading || []).forEach((b, i) => {
+        if (b.check) return;
+        if (b.h) last = b.h;
+        ENC.push({ s, u, i, h: b.h || last, html: (b.fig || '') + b.t, text: norm((b.h || last) + ' ' + b.t + ' ' + u.title + ' ' + s.title) });
+      });
+      if (!(u.reading || []).length) (u.lesson || []).forEach((c, i) => ENC.push({ s, u, i, h: c.h, html: (c.fig || '') + `<p>${c.t}</p>`, text: norm(c.h + ' ' + c.t + ' ' + u.title) }));
+      ((window.DEEP || {})[u.id] || []).forEach((d, i) => ENC.push({ s, u, i, deep: true, h: d.h, html: d.t, text: norm(d.h + ' ' + d.t + ' ' + u.title + ' ثبوت عمیق') }));
+    }
+    return ENC;
+  }
+  function ency(qInit = '') {
+    app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>📚 دانشنامه</h1>
+      <p class="muted small">هر موضوعی را جستجو کن: مثلاً «وتر»، «ایزوتوپ»، «پولینوم» یا «سکندر».</p>
+      <input id="es" class="search" placeholder="جستجو..." value="${esc(qInit)}" autocomplete="off">
+      <div id="er"></div>`;
+    $('#bk').onclick = home;
+    const run = () => {
+      const q = norm($('#es').value.trim());
+      const idx = encIndex();
+      if (!q) {
+        $('#er').innerHTML = subjects().map(s => `<h2>${s.emoji} ${esc(s.title)}</h2><div class="list">${allUnits(s).map(u =>
+          `<button class="enc" data-u="${u.id}"><b>${u.emoji} ${esc(u.title)}</b><small>${fa(idx.filter(e => e.u === u && !e.deep).length)} موضوع${((window.DEEP || {})[u.id] || []).length ? ' · 🔬 عمیق‌تر' : ''}</small></button>`).join('')}</div>`).join('');
+        document.querySelectorAll('.enc[data-u]').forEach(b => b.onclick = () => encUnit(b.dataset.u));
+        return;
+      }
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = idx.filter(e => words.every(w => e.text.includes(w)))
+        .sort((a, b) => (norm(b.h).includes(words[0]) ? 1 : 0) - (norm(a.h).includes(words[0]) ? 1 : 0)).slice(0, 30);
+      $('#er').innerHTML = hits.length ? `<div class="list">${hits.map((e, k) => `<button class="enc" data-k="${k}"><b>${e.deep ? '🔬 ' : ''}${esc(stripTags(e.h))}</b>
+        <small>${e.s.emoji} ${esc(e.u.title)}</small></button>`).join('')}</div>` : '<p class="muted center">چیزی پیدا نشد. کلمهٔ دیگری امتحان کن.</p>';
+      document.querySelectorAll('.enc[data-k]').forEach(b => b.onclick = () => encEntry(hits[+b.dataset.k], () => ency($('#es') ? $('#es').value : qInit)));
+    };
+    let tm = null; $('#es').oninput = () => { clearTimeout(tm); tm = setTimeout(run, 200); };
+    run();
+  }
+  const stripTags = (s) => String(s).replace(/<[^>]+>/g, '');
+  function encUnit(id) {
+    const [s, u] = unitById(id); const idx = encIndex().filter(e => e.u === u);
+    const main = idx.filter(e => !e.deep), deep = idx.filter(e => e.deep);
+    app().innerHTML = `<button class="back" id="bk">› دانشنامه</button>
+      <div class="hero" style="--c:${s.color}"><span class="emo">${u.emoji}</span><h1>${esc(u.title)}</h1></div>
+      <article class="card reading">${main.map(e => `<section class="read">${e.h ? `<h2>${e.h}</h2>` : ''}${e.html}</section>`).join('')}</article>
+      ${deep.length ? `<details class="card deep"><summary>🔬 عمیق‌تر: ثبوت‌ها و چرا درست است (اختیاری)</summary><div class="reading">${deep.map(e => `<section class="read"><h2>${e.h}</h2>${e.html}</section>`).join('')}</div></details>` : ''}
+      <button class="btn ghost wide" id="note">📝 یادداشت برای این درس</button>`;
+    $('#bk').onclick = () => ency();
+    $('#note').onclick = () => noteEditor('unit-' + u.id, u.title, () => encUnit(id));
+  }
+  function encEntry(e, back) {
+    const deep = (window.DEEP || {})[e.u.id] || [];
+    app().innerHTML = `<button class="back" id="bk">› برگشت</button>
+      <p class="small muted">${e.s.emoji} ${esc(e.s.title)} · ${esc(e.u.title)}</p>
+      <article class="card reading"><section class="read"><h2>${e.h}</h2>${e.html}</section></article>
+      ${!e.deep && deep.length ? `<details class="card deep"><summary>🔬 عمیق‌تر (اختیاری)</summary><div class="reading">${deep.map(d => `<section class="read"><h2>${d.h}</h2>${d.t}</section>`).join('')}</div></details>` : ''}
+      <button class="btn ghost wide" id="all">همهٔ این درس را بخوان</button>`;
+    $('#bk').onclick = back;
+    $('#all').onclick = () => encUnit(e.u.id);
+  }
+
+  // ---------- sketchbook ----------
+  const SKQ = 'study-sketch-queue-v1';
+  const skQueue = () => { try { return JSON.parse(localStorage.getItem(SKQ) || '[]'); } catch (e) { return []; } };
+  const todayPrompt = () => { const P2 = window.ART_PROMPTS || ['هر چه دوست داری بکش.']; const d = Math.floor(dayStart(Date.now()) / DAY); return P2[d % P2.length]; };
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const max = 900, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let q = 0.75, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 600000 && q > 0.35) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        res(out);
+      };
+      img.onerror = rej; img.src = url;
+    });
+  }
+  async function sendSketches() {
+    if (!online() || !token() || !navigator.onLine) return;
+    let q = skQueue(); if (!q.length) return;
+    const left = [];
+    for (const it of q) { try { const id = await rpc('study_sketch_add', { p_token: token(), p_image: it.img, p_prompt: it.prompt }); if (id == null) left.push(it); } catch (e) { left.push(it); } }
+    localStorage.setItem(SKQ, JSON.stringify(left));
+  }
+  addEventListener('online', sendSketches);
+  async function sketch() {
+    const prompt = todayPrompt();
+    const lessons = window.ART_LESSONS || [];
+    app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>🎨 دفتر نقاشی</h1>
+      <div class="card prompt"><small>نقاشی امروز</small><p class="qt">${esc(prompt)}</p>
+        <label class="btn primary wide filebtn">📷 عکس نقاشی‌ام را بفرست<input type="file" id="skf" accept="image/*" hidden></label>
+        <p class="small muted" id="skm">عکس نقاشی‌ات فقط برای خودت و برادرت نشان داده می‌شود.</p></div>
+      <h2>درس‌های کوتاه نقاشی</h2>
+      ${lessons.map(l => `<details class="card art"><summary>${l.h}</summary><div class="reading">${l.t}</div></details>`).join('')}
+      <h2>نقاشی‌های من</h2><div class="gallery" id="gal"><p class="muted small">...</p></div>`;
+    $('#bk').onclick = home;
+    $('#skf').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      $('#skm').textContent = 'در حال آماده کردن عکس...';
+      try {
+        const img = await shrink(f);
+        const q = skQueue(); q.push({ img, prompt, at: Date.now() }); localStorage.setItem(SKQ, JSON.stringify(q.slice(-6)));
+        P.stars += 2; save();
+        await sendSketches();
+        $('#skm').textContent = skQueue().length ? 'ذخیره شد. وقتی انترنت وصل شود، فرستاده می‌شود. ⭐ ۲ ستاره گرفتی!' : 'فرستاده شد! ⭐ ۲ ستاره گرفتی!';
+        gallery();
+      } catch (err) { $('#skm').textContent = 'عکس باز نشد. یک عکس دیگر امتحان کن.'; }
+    };
+    gallery();
+  }
+  async function gallery() {
+    const g = $('#gal'); if (!g) return;
+    const local = skQueue().map(x => ({ image: x.img, prompt: x.prompt, pending: true }));
+    let remote = [];
+    if (online() && token() && navigator.onLine) { try { remote = await rpc('study_sketch_list', { p_token: token() }) || []; } catch (e) {} }
+    const all = local.concat(remote);
+    if (!$('#gal')) return;
+    $('#gal').innerHTML = all.length ? all.map(x => `<figure><img src="${x.image}" alt="" loading="lazy"><figcaption>${esc(x.prompt || '')}${x.pending ? ' · منتظر انترنت' : ''}</figcaption></figure>`).join('') : '<p class="muted small">هنوز عکسی نفرستاده‌ای.</p>';
   }
 
   window.StudyApp = { home, P: () => P, syncNow };

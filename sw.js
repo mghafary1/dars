@@ -1,6 +1,6 @@
 // Keeps the app working offline. Bump VERSION when files change.
-const VERSION = 'v13';
-const FILES = ['./', 'index.html', 'app.js', 'config.js', 'content-math9.js', 'content-math9-read.js', 'content-math10.js', 'content-history10.js', 'content-history10-read.js', 'content-physics10.js', 'content-chem10.js', 'parent.html', 'manifest.json', 'icon.svg'];
+const VERSION = 'v14';
+const FILES = ['./', 'index.html', 'app.js', 'config.js', 'content-math9.js', 'content-math9-read.js', 'content-math10.js', 'content-history10.js', 'content-history10-read.js', 'content-physics10.js', 'content-chem10.js', 'content-extra.js', 'parent.html', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))));
