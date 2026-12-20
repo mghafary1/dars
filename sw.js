@@ -1,5 +1,5 @@
 // Keeps the app working offline. Bump VERSION when files change.
-const VERSION = 'v33';
+const VERSION = 'v34';
 const FILES = ['./', 'index.html', 'app.js', 'bidi.js', 'config.js', 'content-math9.js', 'content-math9-read.js', 'content-math9c2.js', 'content-math9c3.js', 'content-math9c4.js', 'content-math10.js', 'content-math10c2.js', 'content-math10c3.js', 'content-history10.js', 'content-history10-read.js', 'content-history10c2.js', 'content-history10c3.js', 'content-history10c4.js', 'content-physics10.js', 'content-physics10c3.js', 'content-physics10c4.js', 'content-physics10c5.js', 'content-chem10.js', 'content-chem10c2.js', 'content-chem10c3.js', 'content-chem10c4.js', 'content-figs.js', 'content-extra.js','content-examples.js', 'content-art-figs.js', 'parent.html', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
