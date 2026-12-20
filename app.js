@@ -361,7 +361,7 @@
         ${q.fig || ''}<p class="qt">${q.q}</p>
         <div id="ans">${q.type === 'mc'
           ? q.options.map((o, k) => `<button class="opt" data-k="${k}">${o}</button>`).join('')
-          : `<div class="row"><input id="num" inputmode="decimal" placeholder="جواب" autocomplete="off"><span class="unitlbl">${q.unit === 'cm' ? 'سانتی‌متر' : q.unit || ''}</span></div>
+          : `<div class="row"><input id="num" inputmode="decimal" placeholder="جواب" autocomplete="off"><button class="negbtn" id="neg" type="button" aria-label="منفی">±</button><span class="unitlbl">${q.unit === 'cm' ? 'سانتی‌متر' : q.unit || ''}</span></div>
              <button class="btn primary wide" id="chk">بررسی</button>`}</div>
         <div id="hints"></div>
         ${steps.length ? `<button class="btn ghost wide" id="hint">💡 راهنمایی</button>` : ''}
@@ -385,7 +385,7 @@
         if (showFeedback && b.textContent === String(q.answer)) b.classList.add('right');
       });
       if (q.type === 'mc' && !ok && showFeedback) document.querySelectorAll('.opt').forEach(b => { if (b.textContent === given) b.classList.add('wrong'); });
-      const inp = $('#num'); if (inp) { inp.disabled = true; const c = $('#chk'); if (c) c.remove(); }
+      const inp = $('#num'); if (inp) { inp.disabled = true; const c = $('#chk'); if (c) c.remove(); const n = $('#neg'); if (n) n.disabled = true; }
       $('#fb').innerHTML = (showFeedback
         ? `<div class="fb ${ok ? 'good' : 'bad'}"><b>${ok ? rnd(PRAISE) : rnd(TRY)}</b>
             ${ok ? '' : `<p>جواب درست: <b>${q.answer}</b></p>`}<p class="muted">${q.explain}</p></div>`
@@ -400,6 +400,7 @@
         finish(Math.abs(Number(raw) - Number(q.answer)) <= (q.tol || 0.01), raw);
       };
       $('#chk').onclick = go; $('#num').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+      $('#neg').onclick = () => { const i = $('#num'); if (i.disabled) return; const v = i.value.trim(); i.value = /^[-−]/.test(v) ? v.replace(/^[-−]/, '') : '−' + v; i.focus(); };
       $('#num').focus();
     }
   }
