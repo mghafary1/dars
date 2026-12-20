@@ -671,14 +671,16 @@
   async function sketch() {
     const prompt = todayPrompt();
     const lessons = window.ART_LESSONS || [];
-    app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>🎨 دفتر نقاشی</h1>
-      <div class="card prompt"><small>نقاشی امروز</small><p class="qt">${esc(prompt)}</p>
-        <label class="btn primary wide filebtn">📷 عکس نقاشی‌ام را بفرست<input type="file" id="skf" accept="image/*" hidden></label>
-        <p class="small muted" id="skm">عکس نقاشی‌ات فقط برای خودت و برادرت نشان داده می‌شود.</p>
-        ${window.ART_EXAMPLE ? `<details class="exdraw"><summary>✏️ یک مثال قدم به قدم ببین</summary>${window.ART_EXAMPLE(prompt)}<p class="small muted">اول شکل ساده را کمرنگ بکش، بعد خط اصلی را محکم کن، آخر سایه بزن.</p></details>` : ''}</div>
-      <h2>درس‌های کوتاه نقاشی</h2>
-      ${lessons.map(l => `<details class="card art"><summary>${l.h}</summary><div class="reading">${l.t}${l.fig || ''}</div></details>`).join('')}
-      <h2>نقاشی‌های من</h2><div class="gallery" id="gal"><p class="muted small">...</p></div>`;
+    app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>🎨 نمایشگاه من</h1>
+      <p class="muted small">نقاشی‌های تو، با تاریخ هر کدام. فقط تو و برادرت آن‌ها را می‌بینید.</p>
+      <div class="gallery big" id="gal"><p class="muted small">...</p></div>
+      <div class="card prompt"><small>چالش امروز</small><p class="qt">${esc(prompt)}</p>
+        <label class="btn primary wide filebtn">📷 نقاشی‌ام را به نمایشگاه اضافه کن<input type="file" id="skf" accept="image/*" hidden></label>
+        <p class="small muted" id="skm">چالش را نخواستی؟ هر چه دیگر کشیدی هم می‌توانی اضافه کنی.</p></div>
+      <details class="card art try"><summary>🌱 چیز تازه امتحان کن (اختیاری)</summary>
+        <p class="small muted">چند فن که شاید بخواهی امتحان کنی. اگر دلت خواست بخوان.</p>
+        ${lessons.map(l => `<details class="card art"><summary>${l.h}</summary><div class="reading">${l.t}${l.fig || ''}</div></details>`).join('')}
+      </details>`;
     $('#bk').onclick = home;
     $('#skf').onchange = async (e) => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
@@ -696,12 +698,13 @@
   }
   async function gallery() {
     const g = $('#gal'); if (!g) return;
-    const local = skQueue().map(x => ({ image: x.img, prompt: x.prompt, pending: true }));
+    const local = skQueue().map(x => ({ image: x.img, prompt: x.prompt, at: x.at, pending: true }));
     let remote = [];
     if (online() && token() && navigator.onLine) { try { remote = await rpc('study_sketch_list', { p_token: token() }) || []; } catch (e) {} }
     const all = local.concat(remote);
     if (!$('#gal')) return;
-    $('#gal').innerHTML = all.length ? all.map(x => `<figure><img src="${x.image}" alt="" loading="lazy"><figcaption>${esc(x.prompt || '')}${x.pending ? ' · منتظر انترنت' : ''}</figcaption></figure>`).join('') : '<p class="muted small">هنوز عکسی نفرستاده‌ای.</p>';
+    const day = (t) => { try { return new Date(t).toLocaleDateString('fa-AF', { year: 'numeric', month: 'long', day: 'numeric' }); } catch (e) { return ''; } };
+    $('#gal').innerHTML = all.length ? all.map(x => `<figure><img src="${x.image}" alt="" loading="lazy"><figcaption><b>${esc(day(x.at || x.created_at))}</b>${x.prompt ? '<br>' + esc(x.prompt) : ''}${x.pending ? ' · منتظر انترنت' : ''}</figcaption></figure>`).join('') : '<p class="muted small">نمایشگاهت هنوز خالی است. اولین نقاشی‌ات را اضافه کن! 🖼️</p>';
   }
 
   window.StudyApp = { home, P: () => P, syncNow };
