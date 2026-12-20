@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
   supabaseUrl: 'https://mrysnanvyghmjlfbyhpr.supabase.co',
   supabaseKey: 'sb_publishable_HyqSwykjYOG536qen6KasA_JogsR9T5',
-  student: 'sister'
+  student: 'somayaghafary'
 };
 window.COMING_SOON = [
   { emoji: '🔢', title: 'ریاضی صنف دهم' },
