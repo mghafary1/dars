@@ -240,7 +240,7 @@
     const pState = !x.lesson ? 'locked' : x.practiced ? 'done' : 'open';
     const tState = !x.practiced ? 'locked' : x.passed ? 'done' : 'open';
     app().innerHTML = `<button class="back" id="bk">› برگشت</button>
-      <div class="hero" style="--c:${s.color}"><span class="emo">${u.emoji}</span><h1>${esc(u.title)}</h1></div>
+      <div class="hero" style="--c:${s.color}"><span class="emo">${u.emoji}</span><h1>${esc(u.title)}</h1>${u.pages ? `<p class="small" style="margin:0;opacity:.85">${u.pages}</p>` : ''}</div>
       <div class="steps">
         ${step(1, 'درس', `${fa(u.lesson.length)} کارت کوتاه با مثال`, x.lesson ? 'done' : 'open', 'st1')}
         ${step(2, 'تمرین', x.practiced ? `تمام شد (${fa(x.pRight)} از ${fa(x.pDone)} درست)` : `${fa(PRACTICE_GOAL)} جواب درست بده`, pState, 'st2')}
@@ -303,13 +303,19 @@
       const go = () => {
         const raw = $('#num').value.trim().replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,]/g, '.');
         if (raw === '' || isNaN(Number(raw))) { $('#num').focus(); return; }
-        finish(Math.abs(Number(raw) - Number(q.answer)) < 0.01, raw);
+        finish(Math.abs(Number(raw) - Number(q.answer)) <= (q.tol || 0.01), raw);
       };
       $('#chk').onclick = go; $('#num').onkeydown = (e) => { if (e.key === 'Enter') go(); };
       $('#num').focus();
     }
   }
 
+  // a fresh question that hasn't been shown in this round
+  function fresh(u, seenSet) {
+    let q;
+    for (let i = 0; i < 60; i++) { q = u.gen(); const k = q.q + '|' + (q.fig || ''); if (!seenSet.has(k)) { seenSet.add(k); return q; } }
+    return q;
+  }
   function record(u, ok, q, given) {
     const d = D(); d.answered++; if (ok) { d.right++; P.stars++; }
     if (!ok) {
@@ -319,7 +325,7 @@
   }
 
   function practice(s, u, extra) {
-    const x = U(u.id); let right = 0, seen = 0;
+    const x = U(u.id); let right = 0, seen = 0; const shown = new Set();
     const next = () => {
       if (right >= PRACTICE_GOAL) {
         if (!x.practiced) { x.practiced = true; save(); }
@@ -330,7 +336,7 @@
         $('#t').onclick = () => test(s, u); $('#b').onclick = () => unit(s, u);
         return;
       }
-      const q = u.gen(); seen++;
+      const q = fresh(u, shown); seen++;
       const header = `<button class="back" id="bk">› ${esc(u.title)}</button>
         <div class="row between"><b>تمرین${extra ? ' بیشتر' : ''}</b><span>✅ ${fa(right)} / ${fa(PRACTICE_GOAL)}</span></div>
         <div class="bar"><b style="width:${right / PRACTICE_GOAL * 100}%"></b></div>`;
@@ -343,7 +349,7 @@
   }
 
   function test(s, u) {
-    const x = U(u.id); const qs = Array.from({ length: TEST_LEN }, () => u.gen());
+    const x = U(u.id); const shownT = new Set(); const qs = Array.from({ length: TEST_LEN }, () => fresh(u, shownT));
     let i = 0, right = 0; const wrongs = [];
     const next = () => {
       if (i >= qs.length) return result();
