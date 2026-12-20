@@ -316,7 +316,7 @@
     app().innerHTML = `<button class="back" id="bk">› ${esc(u.title)}</button>
       <div class="dots">${u.lesson.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
       <article class="card lesson ${c.ex ? 'ex' : ''}">
-        <h2>${c.ex ? '✏️ ' : ''}${c.h}</h2>${c.fig || ''}<p>${c.t}</p>
+        <h2>${c.ex ? '✏️ ' : ''}${c.h}</h2>${c.fig || ''}<p>${c.t}</p>${c.eg ? `<div class="cardeg"><b>✏️ مثال ساده</b><br>${c.eg}</div>` : ''}
       </article>
       <div class="row nav">
         <button class="btn ghost" id="prev" ${i === 0 ? 'disabled' : ''}>قبلی</button>

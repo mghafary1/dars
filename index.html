@@ -55,8 +55,8 @@ input:focus{outline:none;border-color:var(--accent)}
 .q .qt{font-size:1.1rem;font-weight:600}
 .opt{font:inherit;display:block;width:100%;text-align:right;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer}
 .menubtn{position:fixed;top:10px;left:10px;z-index:50;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;box-shadow:var(--shadow);cursor:pointer}
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;justify-content:flex-start}
-.sheetbox{background:var(--card);width:min(320px,85vw);height:100%;padding:16px;box-shadow:var(--shadow);overflow:auto}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;justify-content:flex-end;animation:fade .2s}
+.sheetbox{background:var(--card);width:min(320px,85vw);height:100%;padding:16px;box-shadow:var(--shadow);overflow:auto;animation:slidein .22s ease-out}@keyframes slidein{from{transform:translateX(-100%)}to{transform:none}}@keyframes fade{from{opacity:0}to{opacity:1}}
 .mi{font:inherit;display:block;width:100%;text-align:right;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0;cursor:pointer;font-weight:700}
 .notebox{font:inherit;width:100%;min-height:45vh;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--card);color:var(--ink);line-height:2;box-sizing:border-box}
 .notecard,.enc{font:inherit;display:block;width:100%;text-align:right;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer}
@@ -102,6 +102,52 @@ details.card summary{cursor:pointer;font-weight:700}
 .card.q,.card.lesson{border-radius:22px}
 @media (min-width:900px){#app{max-width:880px}.q,.lesson{padding:24px}}
 
+/* clean modern restyle v31 */
+:root{--bg:#f4f5fb;--card:#ffffff;--ink:#181a2e;--muted:#6b7089;--line:#e7e8f1;--accent:#5b5bd6;--soft:#eef0fb;--good:#12a150;--bad:#e5484d;--shadow:0 1px 2px rgba(24,26,46,.04),0 8px 24px rgba(24,26,46,.06);--shadow2:0 2px 4px rgba(24,26,46,.05),0 14px 32px rgba(24,26,46,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1020;--card:#181a2e;--ink:#eceeff;--muted:#9a9fbd;--line:#262944;--soft:#22254a;--accent:#7c7cf0;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);--shadow2:0 14px 32px rgba(0,0,0,.4)}}
+:root[data-theme="dark"]{--bg:#0f1020;--card:#181a2e;--ink:#eceeff;--muted:#9a9fbd;--line:#262944;--soft:#22254a;--accent:#7c7cf0;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);--shadow2:0 14px 32px rgba(0,0,0,.4)}
+html,body{font-size:16.5px;-webkit-font-smoothing:antialiased}
+#app{padding:68px 16px 56px}
+h1,h2{letter-spacing:-.01em}
+.card{border-radius:22px;padding:18px;border-color:transparent;animation:rise .35s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.btn{border-radius:14px;padding:13px 20px;font-weight:600;transition:transform .12s,box-shadow .2s,background .2s}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#a78bfa));box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 30%,transparent)}
+.btn.ghost{background:var(--soft)}
+input,.search,.notebox{border:1.5px solid var(--line);border-radius:14px;background:var(--card);transition:border-color .2s,box-shadow .2s}
+input:focus,.search:focus,.notebox:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 15%,transparent)}
+.subject,.unit,.step{border-radius:20px;border-color:transparent;padding:16px;transition:transform .15s,box-shadow .2s;animation:rise .35s ease-out both}
+.subject:hover:not(.soon),.unit:hover:not(:disabled),.step:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--shadow2)}
+.subject{border-right:0;position:relative;overflow:hidden}
+.subject::before{content:"";position:absolute;right:0;top:14px;bottom:14px;width:4px;border-radius:4px;background:var(--c,var(--accent))}
+.subjects>*:nth-child(2),.units>*:nth-child(2){animation-delay:.04s}.subjects>*:nth-child(3),.units>*:nth-child(3){animation-delay:.08s}.subjects>*:nth-child(4),.units>*:nth-child(4){animation-delay:.12s}.subjects>*:nth-child(5),.units>*:nth-child(5){animation-delay:.16s}
+.unit.done{border-color:transparent;box-shadow:var(--shadow),inset 0 0 0 1.5px color-mix(in srgb,var(--good) 45%,transparent)}
+.unit.open,.step.open{border:0;box-shadow:var(--shadow2),inset 0 0 0 2px var(--accent)}
+.unit .emo{background:var(--soft)}
+.bar{height:8px;background:color-mix(in srgb,var(--ink) 8%,transparent)}.bar b{background:linear-gradient(90deg,var(--accent),#a78bfa)}
+.stat{border-radius:18px;border-color:transparent}
+.hello{background:linear-gradient(135deg,#4338ca 0%,#5b5bd6 45%,#8b5cf6 100%);border-radius:26px;padding:22px 20px 20px;box-shadow:0 14px 34px rgba(91,91,214,.28)}
+.hello::before{content:"";position:absolute;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.08);right:-40px;bottom:-60px}
+.hello .stat{background:rgba(255,255,255,.14);backdrop-filter:blur(6px);border-radius:16px}
+.hero{border-radius:24px;padding:22px;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 65%,#000));box-shadow:0 12px 28px color-mix(in srgb,var(--c) 30%,transparent)}
+.opt{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:14px 16px;transition:border-color .15s,background .15s,transform .1s}
+.opt:active:not(:disabled){transform:scale(.99)}
+.opt.right{animation:pop .3s}.opt.wrong{animation:shake .3s}
+@keyframes pop{50%{transform:scale(1.02)}}@keyframes shake{25%{transform:translateX(4px)}75%{transform:translateX(-4px)}}
+.fb{border-radius:16px;animation:rise .25s ease-out both}
+.check{background:color-mix(in srgb,var(--accent) 6%,var(--card));border:1.5px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:20px}
+.reading .ex{background:var(--soft);border-radius:14px}
+.reading .key{background:#fff1b8;border-radius:6px}
+.badge{border-radius:99px;padding:3px 12px;font-weight:600}
+.menubtn{border:0;border-radius:16px;box-shadow:var(--shadow2);transition:transform .12s}.menubtn:active{transform:scale(.94)}
+.sheet{background:rgba(15,16,32,.4);backdrop-filter:blur(3px)}
+.sheetbox{border-radius:0 24px 24px 0;padding:20px 16px}
+.mi{background:var(--soft);border:0;border-radius:16px;transition:background .15s,transform .1s}.mi:active{transform:scale(.98)}
+.notecard,.enc{border-color:transparent;box-shadow:var(--shadow);border-radius:18px}
+.dots i{transition:background .2s,width .2s}.dots i.on{width:18px;border-radius:99px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cardeg{background:var(--soft);border-radius:14px;padding:10px 14px;margin-top:12px;line-height:2}.cardeg b{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -130,6 +176,7 @@ details.card summary{cursor:pointer;font-weight:700}
 <script src="content-chem10c4.js"></script>
 <script src="content-figs.js"></script>
 <script src="content-extra.js"></script>
+<script src="content-examples.js"></script>
 <script src="content-art-figs.js"></script>
 <script src="app.js"></script>
 </body>
