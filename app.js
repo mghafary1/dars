@@ -674,9 +674,10 @@
     app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>🎨 دفتر نقاشی</h1>
       <div class="card prompt"><small>نقاشی امروز</small><p class="qt">${esc(prompt)}</p>
         <label class="btn primary wide filebtn">📷 عکس نقاشی‌ام را بفرست<input type="file" id="skf" accept="image/*" hidden></label>
-        <p class="small muted" id="skm">عکس نقاشی‌ات فقط برای خودت و برادرت نشان داده می‌شود.</p></div>
+        <p class="small muted" id="skm">عکس نقاشی‌ات فقط برای خودت و برادرت نشان داده می‌شود.</p>
+        ${window.ART_EXAMPLE ? `<details class="exdraw"><summary>✏️ یک مثال قدم به قدم ببین</summary>${window.ART_EXAMPLE(prompt)}<p class="small muted">اول شکل ساده را کمرنگ بکش، بعد خط اصلی را محکم کن، آخر سایه بزن.</p></details>` : ''}</div>
       <h2>درس‌های کوتاه نقاشی</h2>
-      ${lessons.map(l => `<details class="card art"><summary>${l.h}</summary><div class="reading">${l.t}</div></details>`).join('')}
+      ${lessons.map(l => `<details class="card art"><summary>${l.h}</summary><div class="reading">${l.t}${l.fig || ''}</div></details>`).join('')}
       <h2>نقاشی‌های من</h2><div class="gallery" id="gal"><p class="muted small">...</p></div>`;
     $('#bk').onclick = home;
     $('#skf').onchange = async (e) => {
