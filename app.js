@@ -115,7 +115,10 @@
         const rows = await rpc('study_login', { p_user: u, p_pin: p });
         if (!rows.length) { $('#lgo').disabled = false; return msg('رمز درست نیست. دوباره کوشش کن.'); }
         if (rows[0].role !== 'student') { $('#lgo').disabled = false; return msg('این حساب برای صفحهٔ پیشرفت است، نه برای درس.'); }
-        localStorage.setItem(TOKEN_KEY, rows[0].token);
+        const who = u.toLowerCase(), before = localStorage.getItem('study-user-v1');
+        // a different person on this device starts from their own saved progress, not the last person's
+        if (before && before !== who) { P = blank(); localStorage.setItem(KEY, JSON.stringify(P)); }
+        localStorage.setItem(TOKEN_KEY, rows[0].token); localStorage.setItem('study-user-v1', who);
         await pull(); home(); syncNow();
       } catch (e) { $('#lgo').disabled = false; msg('انترنت وصل نیست. وقتی وصل شد دوباره کوشش کن.'); }
     };
@@ -126,9 +129,12 @@
   // ---------- helpers ----------
   const subjects = () => window.SUBJECTS || [];
   const allUnits = (s) => s.chapters.flatMap(c => c.units);
+  // the test account (for checking lessons) sees every lesson open
+  const preview = () => (CFG.previewUsers || ['test']).includes(localStorage.getItem('study-user-v1'));
   const unitState = (s, u) => {
     const list = allUnits(s), i = list.indexOf(u);
     if (U(u.id).passed) return 'done';
+    if (preview()) return 'open';
     if (i === 0 || U(list[i - 1].id).passed) return 'open';
     return 'locked';
   };
@@ -212,6 +218,7 @@
       <div class="subjects">${subs}${soon}</div>
       ${P.mistakes.length ? `<button class="btn ghost wide" id="rev">🔁 مرور اشتباه‌ها (${fa(P.mistakes.length)})</button>` : ''}`;
     renderTodayBar($('#todaybar'));
+    if (preview()) app().insertAdjacentHTML('afterbegin', '<p class="small center" style="background:#fef3c7;color:#92400e;border-radius:10px;padding:6px">Test account: every lesson is open.</p>');
     app().insertAdjacentHTML('beforeend', `<p class="center small muted">${online() ? (P.lastSync ? 'آخرین ذخیره در انترنت: ' + new Date(P.lastSync).toLocaleString('fa-AF') : 'هنوز در انترنت ذخیره نشده') : ''}${online() ? ' · <button class="back" id="out">خروج</button>' : ''}</p>`);
     const out = $('#out'); if (out) out.onclick = logout;
     document.querySelectorAll('.subject[data-s]').forEach(b => b.onclick = () => subject(b.dataset.s));
@@ -237,21 +244,61 @@
     const x = U(u.id);
     const step = (n, title, desc, state, id) => `<button class="step ${state}" id="${id}" ${state === 'locked' ? 'disabled' : ''}>
       <span class="num">${state === 'done' ? '✓' : fa(n)}</span><span class="grow"><b>${title}</b><small>${desc}</small></span></button>`;
-    const pState = !x.lesson ? 'locked' : x.practiced ? 'done' : 'open';
-    const tState = !x.practiced ? 'locked' : x.passed ? 'done' : 'open';
+    const hasRead = !!(u.reading && u.reading.length);
+    const rState = x.read ? 'done' : 'open';
+    const pv = preview();
+    const cState = hasRead && !x.read && !pv ? 'locked' : x.lesson ? 'done' : 'open';
+    const pState = !x.lesson && !pv ? 'locked' : x.practiced ? 'done' : 'open';
+    const tState = !x.practiced && !pv ? 'locked' : x.passed ? 'done' : 'open';
+    const n0 = hasRead ? 1 : 0;
     app().innerHTML = `<button class="back" id="bk">› برگشت</button>
       <div class="hero" style="--c:${s.color}"><span class="emo">${u.emoji}</span><h1>${esc(u.title)}</h1>${u.pages ? `<p class="small" style="margin:0;opacity:.85">${u.pages}</p>` : ''}</div>
       <div class="steps">
-        ${step(1, 'درس', `${fa(u.lesson.length)} کارت کوتاه با مثال`, x.lesson ? 'done' : 'open', 'st1')}
-        ${step(2, 'تمرین', x.practiced ? `تمام شد (${fa(x.pRight)} از ${fa(x.pDone)} درست)` : `${fa(PRACTICE_GOAL)} جواب درست بده`, pState, 'st2')}
-        ${step(3, 'امتحان', x.best != null ? `بهترین نمره: ${fa(Math.round(x.best * 100))}٪` : `${fa(TEST_LEN)} سؤال، ${fa(60)}٪ برای قبولی`, tState, 'st3')}
+        ${hasRead ? step(1, 'خواندن', 'متن کامل درس با چند سؤال کوتاه', rState, 'st0') : ''}
+        ${step(1 + n0, hasRead ? 'کارت‌های مرور' : 'درس', `${fa(u.lesson.length)} کارت ${hasRead ? 'برای مرور نکته‌های مهم' : 'کوتاه با مثال'}`, cState, 'st1')}
+        ${step(2 + n0, 'تمرین', x.practiced ? `تمام شد (${fa(x.pRight)} از ${fa(x.pDone)} درست)` : `${fa(PRACTICE_GOAL)} جواب درست بده`, pState, 'st2')}
+        ${step(3 + n0, 'امتحان', x.best != null ? `بهترین نمره: ${fa(Math.round(x.best * 100))}٪` : `${fa(TEST_LEN)} سؤال، ${fa(60)}٪ برای قبولی`, tState, 'st3')}
       </div>
       ${x.lesson ? '<button class="btn ghost wide" id="more">تمرین بیشتر</button>' : ''}`;
     $('#bk').onclick = () => subject(s.id);
-    $('#st1').onclick = () => lesson(s, u, 0);
+    if (hasRead) $('#st0').onclick = () => reading(s, u);
+    if (cState !== 'locked') $('#st1').onclick = () => lesson(s, u, 0);
     if (pState !== 'locked') $('#st2').onclick = () => practice(s, u);
     if (tState !== 'locked') $('#st3').onclick = () => test(s, u);
     const m = $('#more'); if (m) m.onclick = () => practice(s, u, true);
+  }
+
+  // full reading with short check questions inside it
+  function reading(s, u) {
+    const x = U(u.id);
+    let checks = 0;
+    const body = u.reading.map((b, i) => {
+      if (b.check) { checks++;
+        const q = b.check;
+        return `<div class="card check" data-i="${i}"><p class="small muted">✋ یک سؤال کوتاه</p><p class="qt">${q.q}</p>
+          ${q.options.map(o => `<button class="opt" data-a="${esc(o)}">${o}</button>`).join('')}<div class="fb2"></div></div>`;
+      }
+      return `<section class="read">${b.h ? `<h2>${b.h}</h2>` : ''}${b.fig || ''}${b.t}</section>`;
+    }).join('');
+    app().innerHTML = `<button class="back" id="bk">› ${esc(u.title)}</button>
+      <article class="card reading"><p class="small muted">📖 این متن را آرام و با دقت بخوان. هر جا لازم شد، دوباره بخوان.</p>${body}</article>
+      <button class="btn primary wide" id="done" ${checks && !x.read && !preview() ? 'disabled' : ''}>خواندم! برو به کارت‌های مرور</button>
+      <p class="small muted center" id="left">${checks && !x.read ? `برای ادامه، به ${fa(checks)} سؤال کوتاه جواب بده.` : ''}</p>`;
+    $('#bk').onclick = () => unit(s, u);
+    let answered = 0;
+    document.querySelectorAll('.check').forEach(box => {
+      const q = u.reading[+box.dataset.i].check;
+      box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+        const ok = b.dataset.a === String(q.answer);
+        box.querySelectorAll('.opt').forEach(o => { o.disabled = true; if (o.dataset.a === String(q.answer)) o.classList.add('right'); });
+        if (!ok) b.classList.add('wrong');
+        box.querySelector('.fb2').innerHTML = `<div class="fb ${ok ? 'good' : 'bad'}"><b>${ok ? rnd(PRAISE) : rnd(TRY)}</b><p class="muted">${q.explain}</p></div>`;
+        if (ok) P.stars++; D().answered++; if (ok) D().right++; save();
+        answered++;
+        if (answered >= checks) { $('#done').disabled = false; $('#left').textContent = ''; }
+      });
+    });
+    $('#done').onclick = () => { x.read = true; save(); lesson(s, u, 0); };
   }
 
   function lesson(s, u, i) {
