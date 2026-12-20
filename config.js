@@ -8,6 +8,5 @@ window.APP_CONFIG = {
 window.COMING_SOON = [
   { emoji: '🔢', title: 'ریاضی صنف دهم' },
   { emoji: '⚛️', title: 'فزیک صنف دهم' },
-  { emoji: '🧪', title: 'کیمیا صنف دهم' },
-  { emoji: '📜', title: 'تاریخ صنف دهم' }
+  { emoji: '🧪', title: 'کیمیا صنف دهم' }
 ];
