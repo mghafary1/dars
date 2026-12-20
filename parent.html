@@ -3,126 +3,231 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sister's progress</title>
-<meta name="claude:search" content="A progress page for a parent or older sibling following a student's study app. Shows study minutes, days studied, lesson status, practice accuracy, test scores and recent mistakes.">
+<title>Study progress</title>
+<meta name="claude:search" content="A progress dashboard for a parent or older sibling following a student's study app. Shows study minutes per day as a bar chart, streaks, stars, lesson-by-lesson status and test scores, accuracy, weak spots and recent mistakes.">
 <meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--ink:#1f2340;--muted:#6b6f85;--line:#e6e8f0;--accent:#4f7cff;--good:#16a34a;--bad:#e11d48;--warn:#d97706}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141625;--card:#1e2135;--ink:#eef0ff;--muted:#a3a7c2;--line:#2c3050}}
-:root[data-theme="dark"]{--bg:#141625;--card:#1e2135;--ink:#eef0ff;--muted:#a3a7c2;--line:#2c3050}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",sans-serif;line-height:1.5}
-main{max-width:900px;margin:0 auto;padding:16px}
-h1{font-size:1.4rem;margin:.3em 0}h2{font-size:1.05rem;margin:1.4em 0 .5em}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.kpi b{display:block;font-size:1.5rem}.kpi small{color:var(--muted)}
-.muted{color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{color:var(--muted);font-weight:600}.rtl{direction:rtl;text-align:right;font-family:Tahoma,sans-serif}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal div{aspect-ratio:1;border-radius:6px;background:var(--line);font-size:.65rem;display:grid;place-items:center;color:var(--muted)}
-.cal .l1{background:#bfdbfe;color:#1e3a8a}.cal .l2{background:#60a5fa;color:#fff}.cal .l3{background:#2563eb;color:#fff}
-.tag{border-radius:99px;padding:1px 8px;font-size:.78rem;white-space:nowrap}.ok{background:#dcfce7;color:#166534}.no{background:#ffe4e6;color:#9f1239}.wait{background:#fef3c7;color:#92400e}.lock{background:var(--line);color:var(--muted)}
-input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}button{background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600}
-.scroll{overflow-x:auto}
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fb,#0f1222);--card:light-dark(#ffffff,#181c33);--ink:light-dark(#141833,#eef0ff);--muted:light-dark(#6b7090,#9ea3c4);--line:light-dark(#e4e7f2,#272c4a);--accent:#4f7cff;--accent2:#ffb703;--good:#16a34a;--bad:#e11d48;--soft:light-dark(#eef2ff,#222849)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.top{background:linear-gradient(135deg,#3b5bdb,#4f7cff 55%,#7c9bff);color:#fff;padding:22px 16px 70px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.top .wrap{padding:0}
+.bar1{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:10px 0 4px}
+.top p{margin:0;opacity:.85}
+select,button,input{font:inherit;border-radius:12px;border:0;padding:10px 14px;min-height:44px}
+select{background:rgba(255,255,255,.18);color:#fff}select option{color:#000}
+.ghost{background:rgba(255,255,255,.18);color:#fff;cursor:pointer;font-weight:700}
+main.wrap{margin-top:-52px;padding-bottom:40px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:800px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 24px rgba(20,24,51,.06)}
+.kpi{display:flex;gap:12px;align-items:center}
+.kpi b{display:block;font-size:26px;line-height:1.1;font-weight:800}.kpi small{color:var(--muted)}
+.ring{flex:none}
+.two{grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+h2{font-size:18px;margin:0 0 10px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:190px;position:relative;padding-top:10px;border-bottom:1px solid var(--line)}
+.chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+.chart .b{width:100%;max-width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--accent2),var(--accent));min-height:3px;transition:height .5s}
+.chart .b.zero{background:var(--line)}
+.chart .v{font-size:11px;color:var(--muted)}
+.goal{position:absolute;left:0;right:0;border-top:2px dashed var(--accent2);font-size:11px;color:var(--muted)}
+.goal span{position:absolute;right:0;top:-18px;background:var(--card);padding:0 4px}
+.xl{display:flex;gap:6px}.xl span{flex:1;text-align:center;font-size:11px;color:var(--muted)}
+.path{display:grid;gap:10px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--soft);color:var(--muted)}
+.dot.done{background:var(--good);color:#fff}.dot.now{background:var(--accent);color:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent)}
+.rtl{direction:rtl;text-align:right;font-family:Tahoma,sans-serif}
+.meter{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:4px}.meter i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.meter i.ok{background:var(--good)}.meter i.low{background:var(--bad)}
+.tag{border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-ok{background:#dcfce7;color:#166534}.t-no{background:#ffe4e6;color:#9f1239}.t-wait{background:#fef3c7;color:#92400e}.t-lock{background:var(--soft);color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal div{aspect-ratio:1;border-radius:7px;background:var(--soft);font-size:11px;display:grid;place-items:center;color:var(--muted)}
+.cal .l1{background:#c7d5ff;color:#1e3a8a}.cal .l2{background:#7c9bff;color:#fff}.cal .l3{background:#3b5bdb;color:#fff}
+.list{display:grid;gap:8px}.mist{border:1px solid var(--line);border-radius:12px;padding:10px}
+.empty{text-align:center;padding:30px 16px}.empty .big{font-size:44px}
+.login{max-width:380px;margin:-30px auto 0}
+.login label{display:block;margin:10px 0 4px;font-weight:700}.login input{width:100%;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.primary{background:var(--accent);color:#fff;font-weight:800;width:100%;cursor:pointer;margin-top:14px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<main id="m"></main>
+<header class="top"><div class="wrap">
+  <div class="bar1"><strong>📚 Study progress</strong><span id="ctl"></span></div>
+  <h1 id="title">Progress</h1><p id="sub">Sign in to see how she is doing.</p>
+</div></header>
+<main class="wrap" id="m"></main>
 <script src="config.js"></script>
 <script src="content-math9.js"></script>
 <script>
-(function(){
+{
   const CFG = window.APP_CONFIG || {};
-  const m = document.getElementById('m');
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const STUDENTS = CFG.students || [{ id: CFG.student || 'sister', label: 'Her progress' }];
+  const TK = 'study-parent-token-v1', SK = 'study-parent-student-v1';
+  const m = document.getElementById('m'), $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = x => x == null ? '–' : Math.round(x * 100) + '%';
+  const dkey = d => d.toLocaleDateString('en-CA');
   const ago = t => { if (!t) return 'never'; const h = (Date.now() - t) / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min ago' : h < 48 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' days ago'; };
+  let student = localStorage.getItem(SK) || STUDENTS[0].id;
+  if (!STUDENTS.some(s => s.id === student)) student = STUDENTS[0].id;
 
-  const TK = 'study-parent-token-v1';
-  async function rpc(fn, body){
-    const r = await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/${fn}`, { method:'POST',
-      headers:{ apikey:CFG.supabaseKey, Authorization:`Bearer ${CFG.supabaseKey}`, 'Content-Type':'application/json' }, body: JSON.stringify(body) });
+  async function rpc(fn, body) {
+    const r = await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST',
+      headers: { apikey: CFG.supabaseKey, Authorization: `Bearer ${CFG.supabaseKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error('rpc ' + r.status); return r.json();
   }
-  async function load(){
+  const DEMO = /[?&]demo\b/.test(location.search);
+  function sample() {
+    const P = { name: 'Sample', stars: 86, units: {}, days: {}, mistakes: [], updated: Date.now() - 36e5 };
+    const mins = [0, 45, 70, 120, 95, 0, 130, 60, 110, 125, 0, 80, 140, 35];
+    mins.forEach((mn, i) => { const d = new Date(); d.setDate(d.getDate() - (13 - i)); if (mn) P.days[dkey(d)] = { sec: mn * 60, answered: Math.round(mn / 3), right: Math.round(mn / 3 * .72) }; });
+    const us = (window.SUBJECTS || [])[0].chapters[0].units;
+    P.units[us[0].id] = { lesson: true, practiced: true, passed: true, pDone: 14, pRight: 12, best: .9, tests: [{ at: 1, score: .9 }] };
+    P.units[us[1].id] = { lesson: true, practiced: true, passed: true, pDone: 18, pRight: 13, best: .7, tests: [{ at: 2, score: .5 }, { at: 3, score: .7 }] };
+    P.units[us[2].id] = { lesson: true, practiced: false, passed: false, pDone: 9, pRight: 4, best: null, tests: [] };
+    P.mistakes = [{ q: 'شعاع دایره 4 سانتی‌متر است و فاصلهٔ یک خط از مرکز 3 سانتی‌متر. این خط چه حالتی دارد؟', given: 'مماس', answer: 'قاطع' },
+      { q: 'قطر دایره 18 سانتی‌متر است. شعاع آن چند سانتی‌متر است؟', given: '36', answer: '9' }];
+    return P;
+  }
+  async function load() {
+    if (DEMO) return sample();
     if (CFG.supabaseUrl && CFG.supabaseKey) {
-      const rows = await rpc('study_load', { p_token: localStorage.getItem(TK), p_student: CFG.student || 'sister' });
-      return { data: rows[0] && rows[0].data, src: 'online' };
+      const rows = await rpc('study_load', { p_token: localStorage.getItem(TK), p_student: student });
+      return rows[0] && rows[0].data;
     }
-    let d = null; try { d = JSON.parse(localStorage.getItem('study-progress-v1')); } catch(e){}
-    return { data: d, src: 'this device' };
+    try { return JSON.parse(localStorage.getItem('study-progress-v1')); } catch (e) { return null; }
   }
 
-  function render(P, src){
-    if (!P || !P.name) { m.innerHTML = `<h1>Progress</h1><div class="card">No study data yet (${src}). It shows up after she answers her first question${src === 'online' ? ' while online' : ''}.</div>`; return; }
-    const days = P.days || {}, todayK = new Date().toLocaleDateString('en-CA');
-    const t = days[todayK] || { sec: 0, answered: 0, right: 0 };
-    const last7 = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - i); return days[d.toLocaleDateString('en-CA')] || { sec: 0 }; });
-    const min7 = Math.round(last7.reduce((a, d) => a + (d.sec || 0), 0) / 60);
-    const studied7 = last7.filter(d => d.answered).length;
+  const ring = (v, max, color, label) => {
+    const r = 24, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, max ? v / max : 0));
+    return `<svg class="ring" width="60" height="60" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="${r}" fill="none" stroke="var(--soft)" stroke-width="7"/>
+      <circle cx="30" cy="30" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 30 30)"/>
+      <text x="30" y="35" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${label}</text></svg>`;
+  };
+
+  function streak(days) {
+    let n = 0; const d = new Date(); if (!(days[dkey(d)] && days[dkey(d)].answered)) d.setDate(d.getDate() - 1);
+    while (days[dkey(d)] && days[dkey(d)].answered) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  function controls() {
+    $('ctl').innerHTML = (STUDENTS.length > 1 ? `<select id="who" aria-label="Student">${STUDENTS.map(s => `<option value="${esc(s.id)}" ${s.id === student ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select> ` : '') +
+      `<button class="ghost" id="rf">Refresh</button> <button class="ghost" id="out">Sign out</button>`;
+    const w = $('who'); if (w) w.onchange = () => { student = w.value; localStorage.setItem(SK, student); open(); };
+    $('rf').onclick = open; $('out').onclick = () => { localStorage.removeItem(TK); login(); };
+  }
+
+  function render(P) {
+    const label = (STUDENTS.find(s => s.id === student) || {}).label || student;
+    if (!P || !P.name) {
+      $('title').textContent = label; $('sub').textContent = 'No study activity yet.';
+      m.innerHTML = `<div class="card empty"><div class="big">🌱</div><h2>Nothing here yet</h2>
+        <p class="muted">This fills up once she signs in and answers her first question. Her minutes, streak, scores and weak spots will show here.</p>
+        ${STUDENTS.length > 1 ? '<p class="muted small">To see it working now, sign in to the study app as the test student, do a lesson, then pick the test student above.</p>' : ''}</div>`;
+      return;
+    }
+    const days = P.days || {}, today = days[dkey(new Date())] || { sec: 0, answered: 0, right: 0 };
     const subs = window.SUBJECTS || [];
-    let rows = '', weak = [];
-    subs.forEach(s => s.chapters.forEach(c => c.units.forEach((u, i) => {
-      const x = (P.units || {})[u.id];
-      const acc = x && x.pDone ? x.pRight / x.pDone : null;
-      let status = '<span class="tag lock">not started</span>';
-      if (x && x.passed) status = '<span class="tag ok">passed</span>';
-      else if (x && x.tests && x.tests.length) status = '<span class="tag no">not passed yet</span>';
-      else if (x && x.practiced) status = '<span class="tag wait">ready for test</span>';
-      else if (x && x.lesson) status = '<span class="tag wait">practicing</span>';
-      if (acc != null && acc < 0.6 && x.pDone >= 5) weak.push(`${s.short}: ${u.title} (${pct(acc)} right in practice)`);
-      rows += `<tr><td>${esc(s.short)} · ${i + 1}</td><td class="rtl">${esc(u.title)}</td><td>${status}</td><td>${pct(acc)}<br><small class="muted">${x ? x.pDone : 0} answered</small></td><td>${x ? pct(x.best) : '–'}<br><small class="muted">${x && x.tests ? x.tests.length : 0} tries</small></td></tr>`;
-    })));
-    // 28-day calendar
-    let cal = '';
-    for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.toLocaleDateString('en-CA'); const mn = Math.round(((days[k] || {}).sec || 0) / 60);
-      cal += `<div class="${mn >= 90 ? 'l3' : mn >= 30 ? 'l2' : mn > 0 ? 'l1' : ''}" title="${k}: ${mn} min">${d.getDate()}</div>`; }
-    const mist = (P.mistakes || []).slice(0, 8).map(x => `<tr><td class="rtl">${x.q.replace(/<[^>]+>/g,'')}</td><td>${esc(x.given)}</td><td>${esc(x.answer)}</td></tr>`).join('');
-    m.innerHTML = `<h1>${esc(P.name)}'s progress</h1>
-      <p class="muted">Last active ${ago(P.updated)} · data from ${src}${P.lastSync ? ' · last synced ' + ago(P.lastSync) : ''}</p>
-      <div class="kpis">
-        <div class="kpi"><b>${Math.round(t.sec / 60)} min</b><small>studied today (goal 120)</small></div>
-        <div class="kpi"><b>${min7} min</b><small>last 7 days</small></div>
-        <div class="kpi"><b>${studied7}/7</b><small>days studied this week</small></div>
-        <div class="kpi"><b>${t.answered ? Math.round(t.right / t.answered * 100) + '%' : '–'}</b><small>right today (${t.answered} answered)</small></div>
-      </div>
-      <h2>Needs help</h2><div class="card">${weak.length ? weak.map(esc).join('<br>') : '<span class="muted">Nothing stands out yet.</span>'}</div>
-      <h2>Lessons</h2><div class="card scroll"><table><tr><th>#</th><th>Lesson</th><th>Status</th><th>Practice</th><th>Best test</th></tr>${rows}</table></div>
-      <h2>Last 4 weeks</h2><div class="card"><div class="cal">${cal}</div><p class="muted" style="font-size:.8rem">Darker = more minutes that day.</p></div>
-      <h2>Recent mistakes</h2><div class="card scroll">${mist ? `<table><tr><th>Question</th><th>Her answer</th><th>Right answer</th></tr>${mist}</table>` : '<span class="muted">None.</span>'}</div>`;
+    const units = subs.flatMap(s => s.chapters.flatMap(c => c.units.map(u => ({ s, u, x: (P.units || {})[u.id] }))));
+    const passed = units.filter(r => r.x && r.x.passed).length;
+    const allAns = Object.values(days).reduce((a, d) => a + (d.answered || 0), 0), allRight = Object.values(days).reduce((a, d) => a + (d.right || 0), 0);
+    const st = streak(days), todayMin = Math.round(today.sec / 60);
+    $('title').textContent = DEMO ? 'Sample data: how it will look' : `${P.name}'s progress`;
+    $('sub').textContent = `Last active ${ago(P.updated)}${P.lastSync ? ' · synced ' + ago(P.lastSync) : ''}`;
+
+    const last = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (13 - i)); const x = days[dkey(d)] || {}; return { d, min: Math.round((x.sec || 0) / 60), a: x.answered || 0, r: x.right || 0 }; });
+    const maxMin = Math.max(150, ...last.map(x => x.min)), goal = 120;
+    const chart = `<div class="chart">${last.map(x => `<div class="col" title="${dkey(x.d)}: ${x.min} min, ${x.a} answered"><span class="v">${x.min || ''}</span><div class="b ${x.min ? '' : 'zero'}" style="height:${Math.max(2, x.min / maxMin * 100)}%"></div></div>`).join('')}
+      <div class="goal" style="bottom:${goal / maxMin * 100}%"><span>2 h goal</span></div></div>
+      <div class="xl">${last.map(x => `<span>${x.d.toLocaleDateString('en-US', { weekday: 'narrow' })}<br>${x.d.getDate()}</span>`).join('')}</div>`;
+    const week = last.slice(7), weekMin = week.reduce((a, x) => a + x.min, 0), weekDays = week.filter(x => x.a).length;
+
+    let foundNow = false;
+    const path = units.map((r, i) => {
+      const x = r.x, acc = x && x.pDone ? x.pRight / x.pDone : null;
+      let cls = '', tag = '<span class="tag t-lock">locked</span>';
+      if (x && x.passed) { cls = 'done'; tag = `<span class="tag t-ok">passed ${pct(x.best)}</span>`; }
+      else if (!foundNow) { foundNow = true; cls = 'now';
+        tag = x && x.tests && x.tests.length ? `<span class="tag t-no">test ${pct(x.best)}, try again</span>` : x && x.practiced ? '<span class="tag t-wait">ready for test</span>' : x && x.lesson ? '<span class="tag t-wait">practicing</span>' : '<span class="tag t-wait">up next</span>'; }
+      return `<div class="step"><div class="dot ${cls}">${cls === 'done' ? '✓' : i + 1}</div>
+        <div><div class="rtl"><b>${esc(r.u.title)}</b></div><div class="small muted">${esc(r.s.short)} · practice ${pct(acc)} right of ${x ? x.pDone : 0}${x && x.tests ? ` · ${x.tests.length} test${x.tests.length === 1 ? '' : 's'}` : ''}</div>
+        <div class="meter"><i class="${acc == null ? '' : acc >= .6 ? 'ok' : 'low'}" style="width:${acc == null ? 0 : acc * 100}%"></i></div></div>${tag}</div>`;
+    }).join('');
+
+    const weak = units.filter(r => r.x && r.x.pDone >= 5 && r.x.pRight / r.x.pDone < .6);
+    let cal = ''; for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const mn = Math.round(((days[dkey(d)] || {}).sec || 0) / 60);
+      cal += `<div class="${mn >= 90 ? 'l3' : mn >= 30 ? 'l2' : mn > 0 ? 'l1' : ''}" title="${dkey(d)}: ${mn} min">${d.getDate()}</div>`; }
+    const mist = (P.mistakes || []).slice(0, 6).map(x => `<div class="mist"><div class="rtl small">${esc(String(x.q).replace(/<[^>]+>/g, ''))}</div>
+      <div class="small"><span class="tag t-no">her answer: ${esc(x.given)}</span> <span class="tag t-ok">right: ${esc(x.answer)}</span></div></div>`).join('');
+
+    m.innerHTML = `
+      <section class="grid kpis">
+        <div class="card kpi">${ring(todayMin, goal, 'var(--accent)', todayMin)}<div><b>${todayMin} min</b><small>today, goal 120</small></div></div>
+        <div class="card kpi">${ring(st, 7, 'var(--accent2)', st)}<div><b>${st} day${st === 1 ? '' : 's'}</b><small>study streak</small></div></div>
+        <div class="card kpi">${ring(passed, units.length, 'var(--good)', passed)}<div><b>${passed} / ${units.length}</b><small>lessons passed</small></div></div>
+        <div class="card kpi">${ring(allRight, allAns, '#a855f7', allAns ? Math.round(allRight / allAns * 100) : '–')}<div><b>${allAns ? pct(allRight / allAns) : '–'}</b><small>right overall · ${allAns} answers</small></div></div>
+      </section>
+      <section class="grid two" style="margin-top:14px">
+        <div class="card"><h2>Minutes studied, last 2 weeks</h2>${chart}
+          <p class="small muted">This week: ${weekMin} min over ${weekDays} of 7 days · ${P.stars || 0} stars earned so far</p></div>
+        <div class="card"><h2>${weak.length ? 'Needs help' : 'How she is doing'}</h2>
+          ${weak.length ? weak.map(r => `<p class="rtl"><b>${esc(r.u.title)}</b></p><p class="small muted">${pct(r.x.pRight / r.x.pDone)} right in practice. A short chat about this lesson would help.</p>`).join('')
+            : `<p class="muted">Nothing stands out yet. Lessons where she gets under 60% right in practice will show here.</p>`}
+          <h2 style="margin-top:16px">Last 4 weeks</h2><div class="cal">${cal}</div><p class="small muted">Darker means more minutes that day.</p></div>
+      </section>
+      <section class="grid two" style="margin-top:14px">
+        <div class="card"><h2>Lesson path</h2><div class="path">${path}</div></div>
+        <div class="card"><h2>Recent mistakes</h2><div class="list">${mist || '<p class="muted">None yet.</p>'}</div></div>
+      </section>`;
   }
 
-  function login(){
-    m.innerHTML = `<div class="card" style="max-width:360px;margin:60px auto"><h1>Progress sign-in</h1>
-      <p><label>Username<br><input id="u" autocomplete="username" autocapitalize="off" value="masoud" style="width:100%"></label></p>
-      <p><label>PIN (4+ digits)<br><input id="p" type="password" inputmode="numeric" autocomplete="current-password" style="width:100%"></label></p>
-      <p id="p2w" hidden><label>Type the PIN again<br><input id="p2" type="password" inputmode="numeric" autocomplete="new-password" style="width:100%"></label></p>
-      <p><button id="go" style="width:100%">Sign in</button></p><p id="err" class="muted"></p></div>`;
-    let isNew = false; const err = t => document.getElementById('err').textContent = t;
-    const check = async () => { try { const st = await rpc('study_check', { p_user: document.getElementById('u').value.trim() });
-      isNew = st === 'new'; document.getElementById('p2w').hidden = !isNew;
-      err(st === null ? 'Username not found.' : isNew ? 'First sign-in: pick a PIN and keep it somewhere safe.' : ''); } catch(e){ err('Could not reach the server.'); } };
-    document.getElementById('u').onchange = check; check();
+  async function open() {
+    controls();
+    m.innerHTML = '<div class="card empty"><p class="muted">Loading…</p></div>';
+    let P = null; try { P = await load(); } catch (e) { m.innerHTML = '<div class="card empty"><p>Could not reach the server. Check the connection and press Refresh.</p></div>'; return; }
+    render(P);
+  }
+
+  function login() {
+    $('ctl').innerHTML = ''; $('title').textContent = 'Progress'; $('sub').textContent = 'Sign in to see how she is doing.';
+    m.innerHTML = `<div class="card login"><h2>Sign in</h2>
+      <label for="u">Username</label><input id="u" autocomplete="username" autocapitalize="off" value="masoud">
+      <label for="p">PIN (4 or more digits)</label><input id="p" type="password" inputmode="numeric" autocomplete="current-password">
+      <div id="p2w" hidden><label for="p2">Type the PIN again</label><input id="p2" type="password" inputmode="numeric" autocomplete="new-password"></div>
+      <button class="primary" id="go">Sign in</button><p id="err" class="muted small"></p></div>`;
+    let isNew = false; const err = t => $('err').textContent = t;
+    const check = async () => { try { const s = await rpc('study_check', { p_user: $('u').value.trim() });
+      isNew = s === 'new'; $('p2w').hidden = !isNew;
+      err(s === null ? 'Username not found.' : isNew ? 'First sign-in: pick a PIN and keep it somewhere safe.' : ''); } catch (e) { err('Could not reach the server.'); } };
+    $('u').onchange = check; check();
     const go = async () => {
-      const u = document.getElementById('u').value.trim(), p = document.getElementById('p').value;
+      const u = $('u').value.trim(), p = $('p').value;
       if (p.length < 4) return err('PIN must be at least 4 digits.');
-      if (isNew && p !== document.getElementById('p2').value) return err('The two PINs do not match.');
+      if (isNew && p !== $('p2').value) return err('The two PINs do not match.');
       try { const rows = await rpc('study_login', { p_user: u, p_pin: p });
         if (!rows.length) return err('Wrong PIN.');
         if (rows[0].role !== 'parent') return err('That account is for studying, not this page.');
         localStorage.setItem(TK, rows[0].token); open();
-      } catch(e){ err('Could not reach the server.'); }
+      } catch (e) { err('Could not reach the server.'); }
     };
-    document.getElementById('go').onclick = go; document.getElementById('p').onkeydown = document.getElementById('p2').onkeydown = e => { if (e.key === 'Enter') go(); };
+    $('go').onclick = go; $('p').onkeydown = $('p2').onkeydown = e => { if (e.key === 'Enter') go(); };
   }
-  async function open(){
-    const r = await load().catch(() => ({ data: null, src: 'online (could not load)' }));
-    render(r.data, r.src);
-    m.insertAdjacentHTML('beforeend', `<p><button id="out" style="background:none;color:var(--accent);padding:0">Sign out</button> · <button id="rf" style="background:none;color:var(--accent);padding:0">Refresh</button></p>`);
-    document.getElementById('out').onclick = () => { localStorage.removeItem(TK); login(); };
-    document.getElementById('rf').onclick = open;
-  }
-  if (CFG.supabaseUrl && CFG.supabaseKey && !localStorage.getItem(TK)) login(); else open();
-})();
+
+  if (!DEMO && CFG.supabaseUrl && CFG.supabaseKey && !localStorage.getItem(TK)) login(); else open();
+}
 </script>
 </body>
 </html>

@@ -172,6 +172,12 @@
     };
   }
 
+  function ringSvg(v, max, color, label) {
+    const r = 22, c = 2 * Math.PI * r, f = max ? Math.min(1, v / max) : 0;
+    return `<svg class="ring" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${r}" fill="none" stroke="var(--soft)" stroke-width="6"/>
+      <circle cx="28" cy="28" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 28 28)"/>
+      <text x="28" y="35" text-anchor="middle" font-size="20">${label}</text></svg>`;
+  }
   function renderTodayBar(el) {
     const min = Math.floor(D().sec / 60), pct = Math.min(100, Math.round(min / DAY_GOAL_MIN * 100));
     el.innerHTML = `<div class="row between"><span>درس امروز</span><span>${fa(min)} از ${fa(DAY_GOAL_MIN)} دقیقه</span></div>
@@ -185,7 +191,7 @@
     const subs = subjects().map(s => {
       const list = allUnits(s), done = list.filter(u => U(u.id).passed).length;
       return `<button class="subject" data-s="${s.id}" style="--c:${s.color}">
-        <span class="emo">${s.emoji}</span>
+        ${ringSvg(done, list.length, s.color, s.emoji)}
         <span class="grow"><b>${esc(s.title)}</b><small>${fa(done)} از ${fa(list.length)} درس تمام شد</small>
         <span class="bar sm"><b style="width:${list.length ? done / list.length * 100 : 0}%"></b></span></span>
         <span class="chev">‹</span></button>`;
@@ -193,14 +199,14 @@
     const soon = (window.COMING_SOON || []).map(s =>
       `<div class="subject soon"><span class="emo">${s.emoji}</span><span class="grow"><b>${esc(s.title)}</b><small>به زودی</small></span></div>`).join('');
     app().innerHTML = `
-      <header class="top">
-        <div><h1>سلام ${esc(P.name)}! 👋</h1><p class="muted">امروز هم یک قدم جلو برویم.</p></div>
-      </header>
-      <div class="stats">
-        <div class="stat"><span>🔥</span><b>${fa(st)}</b><small>روز پشت سر هم</small></div>
-        <div class="stat"><span>⭐</span><b>${fa(P.stars)}</b><small>ستاره</small></div>
-        <div class="stat"><span>✅</span><b>${fa(Object.values(P.units).filter(u => u.passed).length)}</b><small>درس تمام شده</small></div>
-      </div>
+      <section class="hello">
+        <h1>سلام ${esc(P.name)}! 👋</h1><p>امروز هم یک قدم جلو برویم.</p>
+        <div class="stats">
+          <div class="stat"><span>🔥</span><b>${fa(st)}</b><small>روز پشت سر هم</small></div>
+          <div class="stat"><span>⭐</span><b>${fa(P.stars)}</b><small>ستاره</small></div>
+          <div class="stat"><span>✅</span><b>${fa(Object.values(P.units).filter(u => u.passed).length)}</b><small>درس تمام شده</small></div>
+        </div>
+      </section>
       <div class="card" id="todaybar"></div>
       <h2>مضمون‌ها</h2>
       <div class="subjects">${subs}${soon}</div>
