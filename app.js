@@ -216,7 +216,8 @@
       <div class="card" id="todaybar"></div>
       <h2>مضمون‌ها</h2>
       <div class="subjects">${subs}${soon}</div>
-      ${P.mistakes.length ? `<button class="btn ghost wide" id="rev">🔁 مرور اشتباه‌ها (${fa(P.mistakes.length)})</button>` : ''}`;
+      ${dueNow().length ? `<button class="btn primary wide" id="rev">🔁 مرور امروز (${fa(Math.min(10, dueNow().length))} سؤال)</button>`
+        : P.mistakes.length ? `<p class="center small muted">🔁 ${fa(P.mistakes.length)} سؤال برای مرور در روزهای بعد آماده است.</p>` : ''}`;
     renderTodayBar($('#todaybar'));
     if (preview()) app().insertAdjacentHTML('afterbegin', '<p class="small center" style="background:#fef3c7;color:#92400e;border-radius:10px;padding:6px">Test account: every lesson is open.</p>');
     app().insertAdjacentHTML('beforeend', `<p class="center small muted">${online() ? (P.lastSync ? 'آخرین ذخیره در انترنت: ' + new Date(P.lastSync).toLocaleString('fa-AF') : 'هنوز در انترنت ذخیره نشده') : ''}${online() ? ' · <button class="back" id="out">خروج</button>' : ''}</p>`);
@@ -321,7 +322,31 @@
   }
 
   // one question on screen; calls done(correct, q) after she answers and taps continue
-  function ask(q, header, onAnswer, onNext, showFeedback = true) {
+  // step-by-step hints: the rule behind the question first (answer hidden), then remove wrong choices one at a time
+  const DAY = 864e5;
+  function hintSteps(q) {
+    if (Array.isArray(q.hints) && q.hints.length) return q.hints.map(h => ({ text: h }));
+    const steps = [];
+    const ans = String(q.answer).replace(/[\u2066\u2069]/g, '');
+    const plain = String(q.explain || '').replace(/<[^>]+>/g, '').replace(/[\u2066\u2069]/g, '');
+    let masked = plain;
+    if (ans) masked = masked.split(ans).join('؟');
+    if (q.type === 'num' && ans) masked = masked.replace(new RegExp('(^|[^\\d.])' + ans.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&') + '(?![\\d.])', 'g'), '$1؟');
+    const core = masked.replace(/[؟.!،\s]/g, '');
+    const useful = core.length >= 14 && !/^(درست است|جواب)/.test(masked.trim()) && (!masked.includes('؟') || core.length >= 18 || /[=←×÷+]/.test(masked));
+    // for choice questions the explanation often says the answer in other words, so only use it when it shows a method
+    if (useful && (q.type === 'num' || /[=←×÷]|ترتیب/.test(masked))) steps.push({ text: masked });
+    if (q.type === 'mc' && q.options.length >= 3) {
+      const wrong = q.options.filter(o => o !== String(q.answer));
+      const drop = Math.min(wrong.length - 1, q.options.length >= 4 ? 2 : 1);
+      for (let i = 0; i < drop; i++) steps.push({ remove: wrong[i] });
+    }
+    return steps;
+  }
+
+  function ask(q, header, onAnswer, onNext, showFeedback = true, allowHint = false) {
+    const steps = allowHint ? hintSteps(q) : [];
+    let used = 0;
     app().innerHTML = `${header}
       <article class="card q">
         ${q.fig || ''}<p class="qt">${q.q}</p>
@@ -329,10 +354,23 @@
           ? q.options.map((o, k) => `<button class="opt" data-k="${k}">${o}</button>`).join('')
           : `<div class="row"><input id="num" inputmode="decimal" placeholder="جواب" autocomplete="off"><span class="unitlbl">${q.unit === 'cm' ? 'سانتی‌متر' : q.unit || ''}</span></div>
              <button class="btn primary wide" id="chk">بررسی</button>`}</div>
+        <div id="hints"></div>
+        ${steps.length ? `<button class="btn ghost wide" id="hint">💡 راهنمایی</button>` : ''}
         <div id="fb"></div>
       </article>`;
+    const hb = $('#hint');
+    if (hb) hb.onclick = () => {
+      const st = steps[used++];
+      if (st.text) $('#hints').insertAdjacentHTML('beforeend', `<div class="hintbox">💡 ${esc(st.text)}</div>`);
+      if (st.remove) {
+        document.querySelectorAll('.opt').forEach(b => { if (b.textContent === st.remove) { b.disabled = true; b.classList.add('gone'); } });
+        $('#hints').insertAdjacentHTML('beforeend', `<div class="hintbox">💡 یک جواب غلط را برداشتم.</div>`);
+      }
+      if (used >= steps.length) hb.remove(); else hb.textContent = `💡 راهنمایی بیشتر (${fa(steps.length - used)})`;
+    };
     const finish = (ok, given) => {
-      onAnswer(ok, given);
+      const h = $('#hint'); if (h) h.remove();
+      onAnswer(ok, given, used > 0);
       document.querySelectorAll('.opt').forEach(b => {
         b.disabled = true;
         if (showFeedback && b.textContent === String(q.answer)) b.classList.add('right');
@@ -345,7 +383,7 @@
         : '') + `<button class="btn primary wide" id="nx">ادامه</button>`;
       $('#nx').onclick = onNext; $('#nx').focus();
     };
-    if (q.type === 'mc') document.querySelectorAll('.opt').forEach(b => b.onclick = () => finish(b.textContent === String(q.answer), b.textContent));
+    if (q.type === 'mc') document.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (!b.disabled) finish(b.textContent === String(q.answer), b.textContent); });
     else {
       const go = () => {
         const raw = $('#num').value.trim().replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/−/g, '-').replace(/[٫,]/g, '.');
@@ -363,12 +401,22 @@
     for (let i = 0; i < 60; i++) { q = u.gen(); const k = q.q + '|' + (q.fig || ''); if (!seenSet.has(k)) { seenSet.add(k); return q; } }
     return q;
   }
-  function record(u, ok, q, given) {
-    const d = D(); d.answered++; if (ok) { d.right++; P.stars++; }
-    if (!ok) {
-      P.mistakes.unshift({ unit: u.id, q: q.q, answer: String(q.answer), given: String(given), at: Date.now(), qobj: q });
-      P.mistakes = P.mistakes.slice(0, 40);
-    }
+  // smart review: a missed question (or one that needed a hint) comes back on later days.
+  // Right in review -> it waits longer (1, 3, 7, 14 days); after that it is learned and leaves the list.
+  const GAPS = [1, 3, 7, 14];
+  const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const dueAt = (m) => m.due || dayStart((m.at || Date.now()) + DAY);
+  const dueNow = () => P.mistakes.filter(m => m.qobj && dueAt(m) <= Date.now());
+  const keyOf = (q) => q.q + '|' + (q.fig || '');
+  function queueReview(u, q, given) {
+    const k = keyOf(q);
+    P.mistakes = P.mistakes.filter(m => !m.qobj || keyOf(m.qobj) !== k);
+    P.mistakes.unshift({ unit: u.id, q: q.q, answer: String(q.answer), given: String(given), at: Date.now(), qobj: q, box: 0, due: dayStart(Date.now() + DAY) });
+    P.mistakes = P.mistakes.slice(0, 80);
+  }
+  function record(u, ok, q, given, hinted) {
+    const d = D(); d.answered++; if (ok) { d.right++; if (!hinted) P.stars++; }
+    if (!ok || hinted) queueReview(u, q, ok ? 'با راهنمایی' : given);
   }
 
   function practice(s, u, extra) {
@@ -387,9 +435,9 @@
       const header = `<button class="back" id="bk">› ${esc(u.title)}</button>
         <div class="row between"><b>تمرین${extra ? ' بیشتر' : ''}</b><span>✅ ${fa(right)} / ${fa(PRACTICE_GOAL)}</span></div>
         <div class="bar"><b style="width:${right / PRACTICE_GOAL * 100}%"></b></div>`;
-      ask(q, header, (ok, given) => {
-        x.pDone++; if (ok) { x.pRight++; right++; } record(u, ok, q, given); save();
-      }, next);
+      ask(q, header, (ok, given, hinted) => {
+        x.pDone++; if (ok) { x.pRight++; right++; } record(u, ok, q, given, hinted); save();
+      }, next, true, true);
       $('#bk').onclick = () => unit(s, u);
     };
     next();
@@ -432,7 +480,7 @@
   }
 
   function review() {
-    const items = P.mistakes.filter(m => m.qobj).slice(0, 10);
+    const items = dueNow().slice(0, 10);
     if (!items.length) return home();
     let i = 0, right = 0;
     const next = () => {
@@ -443,11 +491,17 @@
       }
       const m = items[i], q = Object.assign({}, m.qobj);
       if (q.type === 'mc') q.options = q.options.slice().sort(() => Math.random() - 0.5);
-      ask(q, `<button class="back" id="bk">› خانه</button><div class="row between"><b>مرور اشتباه‌ها</b><span>${fa(i + 1)} / ${fa(items.length)}</span></div>`,
-        (ok) => {
-          if (ok) { right++; P.stars++; P.mistakes = P.mistakes.filter(x => x !== m); }
+      ask(q, `<button class="back" id="bk">› خانه</button><div class="row between"><b>مرور امروز</b><span>${fa(i + 1)} / ${fa(items.length)}</span></div>
+        <p class="small muted">این سؤال‌ها را قبلاً غلط جواب داده بودی. هر بار که درست بگویی، دیرتر برمی‌گردد تا خوب یادت بماند.</p>`,
+        (ok, given, hinted) => {
+          if (ok && !hinted) {
+            right++; P.stars++;
+            m.box = (m.box || 0) + 1;
+            if (m.box >= GAPS.length) P.mistakes = P.mistakes.filter(x => x !== m);
+            else m.due = dayStart(Date.now() + GAPS[m.box] * DAY);
+          } else { m.box = 0; m.due = dayStart(Date.now() + DAY); m.given = ok ? 'با راهنمایی' : String(given); }
           D().answered++; if (ok) D().right++; save();
-        }, () => { i++; next(); });
+        }, () => { i++; next(); }, true, true);
       $('#bk').onclick = home;
     };
     next();
