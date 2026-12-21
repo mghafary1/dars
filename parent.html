@@ -41,7 +41,7 @@ h2{font-size:18px;margin:0 0 10px}
 .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--accent2);font-size:11px;color:var(--muted)}
 .goal span{position:absolute;right:0;top:-18px;background:var(--card);padding:0 4px}
 .xl{display:flex;gap:6px}.xl span{flex:1;text-align:center;font-size:11px;color:var(--muted)}
-.path{display:grid;gap:10px}
+.path{display:grid;gap:10px}.ptabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.ptab{font:inherit;font-size:.85rem;border:1px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:99px;padding:6px 12px;cursor:pointer}.ptab small{opacity:.7}.ptab.on{background:var(--accent,#5b5bd6);border-color:transparent;color:#fff}
 .step{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
 .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--soft);color:var(--muted)}
 .dot.done{background:var(--good);color:#fff}.dot.now{background:var(--accent);color:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent)}
@@ -180,8 +180,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       <div class="xl">${last.map(x => `<span>${x.d.toLocaleDateString('en-US', { weekday: 'narrow' })}<br>${x.d.getDate()}</span>`).join('')}</div>`;
     const week = last.slice(7), weekMin = week.reduce((a, x) => a + x.min, 0), weekDays = week.filter(x => x.a).length;
 
-    let foundNow = false;
-    const path = units.map((r, i) => {
+    const pathFor = (sid) => { let foundNow = false; return units.filter(r => r.s.id === sid).map((r, i) => {
       const x = r.x, acc = x && x.pDone ? x.pRight / x.pDone : null;
       let cls = '', tag = '<span class="tag t-lock">locked</span>';
       if (x && x.passed) { cls = 'done'; tag = `<span class="tag t-ok">passed ${pct(x.best)}</span>`; }
@@ -190,7 +189,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       return `<div class="step"><div class="dot ${cls}">${cls === 'done' ? '✓' : i + 1}</div>
         <div><div class="rtl"><b>${esc(r.u.title)}</b></div><div class="small muted">${esc(r.s.short)} · practice ${pct(acc)} right of ${x ? x.pDone : 0}${x && x.tests ? ` · ${x.tests.length} test${x.tests.length === 1 ? '' : 's'}` : ''}</div>
         <div class="meter"><i class="${acc == null ? '' : acc >= .6 ? 'ok' : 'low'}" style="width:${acc == null ? 0 : acc * 100}%"></i></div></div>${tag}</div>`;
-    }).join('');
+    }).join(''); };
+    const subPick = window._pathSub && subs.some(s => s.id === window._pathSub) ? window._pathSub : ((subs.find(s => units.some(r => r.s.id === s.id && r.x && !r.x.passed)) || subs[0] || {}).id);
+    window._pathSub = subPick;
+    const tabs = subs.map(s => { const us = units.filter(r => r.s.id === s.id); const pd = us.filter(r => r.x && r.x.passed).length; return `<button class="ptab ${s.id === subPick ? 'on' : ''}" data-sid="${esc(s.id)}">${esc(s.short || s.title)} <small>${pd}/${us.length}</small></button>`; }).join('');
+    const path = `<div class="ptabs">${tabs}</div><div class="path" id="pathlist">${pathFor(subPick)}</div>`;
+    window._pathFor = pathFor;
 
     const weak = units.filter(r => r.x && r.x.pDone >= 5 && r.x.pRight / r.x.pDone < .6);
     let cal = ''; for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const mn = Math.round(((days[dkey(d)] || {}).sec || 0) / 60);
@@ -214,11 +218,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
           <h2 style="margin-top:16px">Last 4 weeks</h2><div class="cal">${cal}</div><p class="small muted">Darker means more minutes that day.</p></div>
       </section>
       <section class="grid two" style="margin-top:14px">
-        <div class="card"><h2>Lesson path</h2><div class="path">${path}</div></div>
+        <div class="card"><h2>Lesson path</h2>${path}</div>
         <div class="card"><h2>Recent mistakes</h2><div class="list">${mist || '<p class="muted">None yet.</p>'}</div>
           <p class="small muted">${(P.mistakes || []).length} questions are waiting in her review list; each comes back on later days until she gets it right on her own.</p></div>
       </section>
       <section class="card" style="margin-top:14px"><h2>🎨 Sketchbook</h2><div class="gal" id="gal"><p class="muted small">Loading drawings…</p></div></section>`;
+    document.querySelectorAll('.ptab').forEach(b => b.onclick = () => { window._pathSub = b.dataset.sid; document.querySelectorAll('.ptab').forEach(x => x.classList.toggle('on', x === b)); $('pathlist').innerHTML = window._pathFor(b.dataset.sid); });
     sketches();
   }
   async function sketches() {

@@ -8,7 +8,7 @@
   function fixStr(s) {
     if (!/[A-Za-z0-9]/.test(s)) return s;
     let out = '', depth = 0, buf = '';
-    const flush = () => { out += buf.replace(RUN, m0 => { const lead = (m0.match(/^\d+\.\s+/) || [''])[0]; const m = m0.slice(lead.length); return lead + (/[A-Za-z0-9]/.test(m) && /[\s+\-−×÷=<>≤≥≈/^·∘±⊥∥]/.test(m.trim()) ? LRI + m + PDI : m); }); buf = ''; };
+    const flush = () => { out += buf.replace(RUN, m0 => { const lead = (m0.match(/^\d+\.\s+/) || [''])[0]; const m = m0.slice(lead.length); return lead + (/[A-Za-z0-9]/.test(m) && (/[+\-−×÷=<>≤≥≈/^·∘±⊥∥]/.test(m) || /\d\s+[A-Za-zµ°Å]/.test(m)) ? LRI + m + PDI : m); }); buf = ''; };
     for (const ch of s) {
       if (ch === LRI || ch === '\u2067' || ch === '\u2068') { if (depth === 0) flush(); depth++; out += ch; continue; }
       if (ch === PDI && depth > 0) { depth--; out += ch; continue; }
@@ -25,7 +25,7 @@
     let j = 0;
     nodes.forEach((n, k) => {
       let out = '';
-      for (const c of orig[k]) { while (j < F.length && F[j] !== c) out += F[j++]; out += c; j++; }
+      const o = orig[k]; for (let i = 0; i < o.length; i++) { const c = o[i]; while (j < F.length && F[j] !== c) out += F[j++]; out += c; j++; }
       if (k === nodes.length - 1) out += F.slice(j);
       if (out !== n.data) n.data = out;
     });
