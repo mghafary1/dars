@@ -226,7 +226,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
           <p class="small muted">${(P.mistakes || []).length} questions are waiting in her review list; each comes back on later days until she gets it right on her own.</p></div>
       </section>
       <section class="grid two" style="margin-top:14px">
-        <div class="card"><h2>🕒 Study log</h2><p class="small muted">Each row is one stretch of study. Times are Chicago time, with her time in grey. Idle time (2+ minutes with no taps) is not counted.</p><div id="slog"><p class="muted small">Loading…</p></div></div>
+        <div class="card"><h2>🕒 Study log</h2><p class="small muted">Each row is one stretch of study. Times are Kabul time, with your Chicago time in grey. Idle time (2+ minutes with no taps) is not counted.</p><div id="slog"><p class="muted small">Loading…</p></div></div>
         <div class="card"><h2>🎯 Math &amp; chemistry first</h2>${focusBox(P)}<h2 style="margin-top:16px">Last 7 days by subject</h2><div id="ssub"><p class="muted small">Loading…</p></div></div>
       </section>
       <section class="card" style="margin-top:14px"><h2>🎨 Sketchbook</h2><div class="gal" id="gal"><p class="muted small">Loading drawings…</p></div></section>`;
@@ -272,10 +272,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     const subjBy = id => subs.find(s => s.id === id);
     const tm = (t, tz) => { try { return new Date(t).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
     const CHI = 'America/Chicago';
-    const herTz = (rows.find(r => r.tz) || {}).tz || 'Asia/Kabul';
+    const herTz = 'Asia/Kabul';
     const herToday = new Date().toLocaleDateString('en-CA', { timeZone: herTz });
     const byDay = {};
-    for (const r of rows) (byDay[r.day] = byDay[r.day] || []).push(r);
+    for (const r of rows) { const k = new Date(r.started_at).toLocaleDateString('en-CA', { timeZone: herTz }); (byDay[k] = byDay[k] || []).push(r); }
     const dayList = Object.keys(byDay); if (!dayList.includes(herToday)) dayList.push(herToday);
     dayList.sort().reverse();
     const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -288,13 +288,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         const info = unitInfo[r.unit], s = info ? info.s : subjBy(r.subject);
         const kinds = (r.kinds || '').split(',').map(k => KIND[k]).filter(Boolean).filter((k, j, a) => a.indexOf(k) === j).join(', ');
         const what = s ? `${esc(s.short)}${info ? ` · <span class="rtl">${esc(info.u.title)}</span>` : ''}` : esc(kinds || 'app');
-        return `<div class="logrow"><div><b>${tm(r.started_at, CHI)} – ${tm(r.ended_at, CHI)}</b> <span class="small muted">(her ${tm(r.started_at, r.tz || herTz)})</span></div>
+        return `<div class="logrow"><div><b>${tm(r.started_at, herTz)} – ${tm(r.ended_at, herTz)}</b> <span class="small muted">(Chicago ${tm(r.started_at, CHI)})</span></div>
           <div class="small">${what}${s && kinds ? ` <span class="muted">· ${esc(kinds)}</span>` : ''}</div><div class="logmin">${Math.max(1, Math.round(r.active_sec / 60))} min</div></div>`;
       }).join('');
       return `<details class="logday" ${i === 0 ? 'open' : ''}><summary><div class="row-b"><b>${d === herToday ? 'Today' : fmtDay(d)}</b><span class="small"><b>${min}</b> of 120 min · ${rs.length} session${rs.length === 1 ? '' : 's'}</span></div>
         <div class="meter"><i class="${min >= 120 ? 'ok' : min < 30 ? 'low' : ''}" style="width:${pctGoal}%"></i></div></summary>
         ${list || '<p class="small muted">No study sessions yet.</p>'}</details>`;
-    }).join('') + `<p class="small muted">Her days follow her own date (${esc(herTz.replace('_', ' '))}). Sessions are recorded from Dec 25, 2026; the minutes chart above also covers earlier days.</p>`;
+    }).join('') + `<p class="small muted">Days and the 120-minute totals follow Kabul dates. Sessions are recorded from Dec 25, 2026; the minutes chart above also covers earlier days.</p>`;
     if (sub) {
       const cut = Date.now() - 7 * 864e5, tot = {};
       for (const r of rows) if (new Date(r.started_at).getTime() > cut) { const info = unitInfo[r.unit], s = info ? info.s : subjBy(r.subject); const k = s ? s.short : 'Home, review & other'; tot[k] = (tot[k] || 0) + r.active_sec; }
