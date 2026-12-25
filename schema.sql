@@ -120,3 +120,55 @@ end $$;
 
 revoke all on function public.study_sketch_add(uuid,text,text), public.study_sketch_list(uuid,text,int), public.study_sketch_delete(uuid,bigint) from public;
 grant execute on function public.study_sketch_add(uuid,text,text), public.study_sketch_list(uuid,text,int), public.study_sketch_delete(uuid,bigint) to anon, authenticated;
+-- Study log: one row per stretch of study, sent by her app, read only by the parent page.
+create table if not exists public.study_log (
+  id text primary key check (length(id) between 8 and 40),
+  student text not null references public.study_users(username) on delete cascade,
+  day date not null,
+  started_at timestamptz not null,
+  ended_at timestamptz not null,
+  active_sec int not null default 0 check (active_sec between 0 and 86400),
+  subject text, unit text, kinds text, tz text
+);
+create index if not exists study_log_student_start on public.study_log(student, started_at desc);
+alter table public.study_log enable row level security;
+
+create or replace function public.study_log_put(p_token uuid, p_rows jsonb)
+returns int language plpgsql security definer set search_path = public, extensions as $$
+declare u text; r jsonb; n int := 0;
+begin
+  select s.username into u from study_sessions s join study_users x on x.username = s.username
+  where s.token = p_token and x.role = 'student';
+  if u is null or jsonb_typeof(p_rows) <> 'array' then return null; end if;
+  for r in select value from jsonb_array_elements(p_rows) limit 200 loop
+    begin
+      insert into study_log(id, student, day, started_at, ended_at, active_sec, subject, unit, kinds, tz)
+      values (left(r->>'id', 40), u, (r->>'day')::date,
+        to_timestamp((r->>'a')::bigint / 1000.0), to_timestamp((r->>'z')::bigint / 1000.0),
+        least(greatest(coalesce((r->>'sec')::int, 0), 0), 86400),
+        left(r->>'s', 40), left(r->>'u', 60), left(r->>'k', 80), left(r->>'tz', 60))
+      on conflict (id) do update set ended_at = greatest(study_log.ended_at, excluded.ended_at),
+        active_sec = greatest(study_log.active_sec, excluded.active_sec), kinds = excluded.kinds
+        where study_log.student = u;
+      n := n + 1;
+    exception when others then null;
+    end;
+  end loop;
+  return n;
+end $$;
+
+create or replace function public.study_log_list(p_token uuid, p_student text default 'somayaghafary', p_days int default 30)
+returns table(id text, day date, started_at timestamptz, ended_at timestamptz, active_sec int, subject text, unit text, kinds text, tz text)
+language plpgsql security definer set search_path = public, extensions as $$
+#variable_conflict use_column
+declare r text;
+begin
+  select x.role into r from study_sessions s join study_users x on x.username = s.username where s.token = p_token;
+  if r is distinct from 'parent' then return; end if;
+  return query select l.id, l.day, l.started_at, l.ended_at, l.active_sec, l.subject, l.unit, l.kinds, l.tz from study_log l
+    where l.student = lower(p_student) and l.started_at > now() - make_interval(days => least(greatest(p_days, 1), 120))
+    order by l.started_at desc limit 3000;
+end $$;
+
+revoke all on function public.study_log_put(uuid,jsonb), public.study_log_list(uuid,text,int) from public;
+grant execute on function public.study_log_put(uuid,jsonb), public.study_log_list(uuid,text,int) to anon, authenticated;

@@ -26,9 +26,47 @@
   ['click', 'keydown', 'touchstart', 'scroll'].forEach(e => addEventListener(e, () => { lastInput = Date.now(); }, { passive: true }));
   setInterval(() => {
     if (document.visibilityState === 'visible' && Date.now() - lastInput < 120000 && P.name) {
-      D().sec += 15; save(); const el = $('#todaybar'); if (el) renderTodayBar(el);
+      D().sec += 15; logTick(); save(); const el = $('#todaybar'); if (el) renderTodayBar(el);
     }
   }, 15000);
+
+  // ---------- study log (sent to the parent page only; she does not see it) ----------
+  // One row per stretch of study on the same lesson. A gap of 5 minutes or a new lesson starts a new row.
+  const LOGQ = 'study-log-q-v1', LOGCUR = 'study-log-cur-v1', LOG_GAP = 5 * 60000;
+  let ctx = { s: '', u: '', k: 'home' }, lastFlush = 0;
+  const setCtx = (s, u, k) => { ctx = { s: s ? s.id : '', u: u ? u.id : '', k }; };
+  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let herTz = ''; try { herTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  function logTick() {
+    if (!online() || !token()) return;
+    const now = Date.now(), q = lsGet(LOGQ, {});
+    let cur = lsGet(LOGCUR, null);
+    if (!cur || cur.s !== ctx.s || cur.u !== ctx.u || now - cur.z > LOG_GAP || cur.day !== today()) {
+      if (cur) cur.done = 1, q[cur.id] = cur;
+      cur = { id: newId(), day: today(), a: now - 15000, z: now, sec: 0, s: ctx.s, u: ctx.u, k: ctx.k, tz: herTz };
+    }
+    cur.z = now; cur.sec += 15;
+    if (!cur.k.split(',').includes(ctx.k)) cur.k = (cur.k + ',' + ctx.k).slice(0, 80);
+    q[cur.id] = cur;
+    const ids = Object.keys(q); if (ids.length > 400) ids.slice(0, ids.length - 400).forEach(i => delete q[i]);
+    localStorage.setItem(LOGCUR, JSON.stringify(cur)); localStorage.setItem(LOGQ, JSON.stringify(q));
+    if (now - lastFlush > 60000 || ids.some(i => q[i].done)) flushLog();
+  }
+  async function flushLog() {
+    if (!online() || !token() || !navigator.onLine) return;
+    const q = lsGet(LOGQ, {}), rows = Object.values(q).slice(0, 150);
+    if (!rows.length) return;
+    lastFlush = Date.now();
+    try {
+      const n = await rpc('study_log_put', { p_token: token(), p_rows: rows.map(({ done, ...r }) => r) });
+      if (n == null) return;
+      const left = lsGet(LOGQ, {});
+      for (const r of rows) if (r.done && left[r.id] && left[r.id].z === r.z) delete left[r.id];
+      localStorage.setItem(LOGQ, JSON.stringify(left));
+    } catch (e) { /* offline or not set up yet: kept for later */ }
+  }
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushLog(); });
 
   // ---------- online: sign-in and sync ----------
   const TOKEN_KEY = 'study-token-v1';
@@ -122,7 +160,7 @@
         if (rows[0].role !== 'student') { $('#lgo').disabled = false; return msg('این حساب برای صفحهٔ پیشرفت است، نه برای درس.'); }
         const who = u.toLowerCase(), before = localStorage.getItem('study-user-v1');
         // a different person on this device starts from their own saved progress, not the last person's
-        if (before && before !== who) { P = blank(); localStorage.setItem(KEY, JSON.stringify(P)); }
+        if (before && before !== who) { P = blank(); localStorage.setItem(KEY, JSON.stringify(P)); localStorage.removeItem('study-log-q-v1'); localStorage.removeItem('study-log-cur-v1'); }
         localStorage.setItem(TOKEN_KEY, rows[0].token); localStorage.setItem('study-user-v1', who);
         await pull(); home(); syncNow();
       } catch (e) { $('#lgo').disabled = false; msg('انترنت وصل نیست. وقتی وصل شد دوباره کوشش کن.'); }
@@ -136,6 +174,58 @@
   const allUnits = (s) => s.chapters.flatMap(c => c.units);
   // the test account (for checking lessons) sees every lesson open
   const preview = () => (CFG.previewUsers || ['test']).includes(localStorage.getItem('study-user-v1'));
+  // ---------- math and chemistry first ----------
+  // After 2 lessons in other subjects, those subjects rest until she passes 3 math and 3 chemistry lessons.
+  // Worked out from when each lesson was first passed, so phone and laptop always agree.
+  const FOCUS = { start: Date.UTC(2026, 11, 25, 16, 0), other: 2, need: 3, math: ['math9', 'math10'], chem: ['chem10'] };
+  const groupOf = (sid) => FOCUS.math.includes(sid) ? 'math' : FOCUS.chem.includes(sid) ? 'chem' : 'other';
+  const firstPass = (x) => { if (!x || !x.passed) return null; const t = (x.tests || []).find(t => t.score >= PASS); return t ? t.at : null; };
+  const subjWord = (s) => s.title.split(' صنف')[0];
+  function focus() {
+    const ev = [], left = { math: 0, chem: 0 };
+    for (const s of subjects()) for (const u of allUnits(s)) {
+      const g = groupOf(s.id), t = firstPass(P.units[u.id]);
+      if (t == null && g !== 'other') left[g]++;
+      if (t != null && t >= FOCUS.start) ev.push({ t, g });
+    }
+    ev.sort((a, b) => a.t - b.t);
+    const met = (c, g) => c[g] >= FOCUS.need || left[g] === 0;
+    let c = { other: 0, math: 0, chem: 0 }, cycles = 0;
+    for (const e of ev) {
+      c[e.g]++;
+      if (c.other >= FOCUS.other && met(c, 'math') && met(c, 'chem')) { c = { other: 0, math: 0, chem: 0 }; cycles++; }
+    }
+    const locked = c.other >= FOCUS.other && !preview();
+    return { c, locked, cycles, mathLeft: left.math === 0 ? 0 : Math.max(0, FOCUS.need - c.math), chemLeft: left.chem === 0 ? 0 : Math.max(0, FOCUS.need - c.chem) };
+  }
+  const leftText = (f) => [f.mathLeft ? `${fa(f.mathLeft)} درس ریاضی` : '', f.chemLeft ? `${fa(f.chemLeft)} درس کیمیا` : ''].filter(Boolean).join(' و ');
+  const restingNames = (sep = ' و ') => subjects().filter(s => groupOf(s.id) === 'other').map(subjWord).join(sep);
+  const isResting = (s) => groupOf(s.id) === 'other' && focus().locked;
+  function focusCard(f) {
+    const pill = (label, v, max, color) => `<div class="fpill"><div class="row between"><span>${label}</span><b>${fa(Math.min(v, max))} از ${fa(max)}</b></div>
+      <div class="bar"><b style="width:${Math.min(100, v / max * 100)}%;background:${color}"></b></div></div>`;
+    const mathC = FOCUS.need - f.mathLeft, chemC = FOCUS.need - f.chemLeft;
+    if (f.locked) return `<div class="card focus on"><div class="row"><span class="emo">🎯</span><span class="grow"><b>حالا نوبت ریاضی و کیمیا است</b>
+      <small>دو درس از ${esc(restingNames(' یا '))} را تمام کردی، آفرین! بعد از ${fa(FOCUS.need)} درس ریاضی و ${fa(FOCUS.need)} درس کیمیا، ${esc(restingNames())} دوباره باز می‌شوند.</small></span></div>
+      <div class="fpills">${pill('🔢 ریاضی', mathC, FOCUS.need, '#2563eb')}${pill('🧪 کیمیا', chemC, FOCUS.need, '#7c3aed')}</div></div>`;
+    return `<div class="card focus"><div class="row"><span class="emo">🎯</span><span class="grow"><b>برنامهٔ درس</b>
+      <small>بعد از هر ${fa(FOCUS.other)} درس از ${esc(restingNames(' یا '))}، ${fa(FOCUS.need)} درس ریاضی و ${fa(FOCUS.need)} درس کیمیا می‌خوانی. درس‌های ریاضی و کیمیا را می‌توانی پیش‌تر هم بخوانی.</small></span></div>
+      <div class="fpills">${pill('📜 مضمون‌های دیگر', f.c.other, FOCUS.other, '#c2410c')}${pill('🔢 ریاضی', mathC, FOCUS.need, '#2563eb')}${pill('🧪 کیمیا', chemC, FOCUS.need, '#7c3aed')}</div></div>`;
+  }
+  function resting(s) {
+    setCtx(s, null, 'resting');
+    const f = focus();
+    app().innerHTML = `<button class="back" id="bk">› خانه</button>
+      <section class="card center"><div class="big">${s.emoji}</div><h1>${esc(subjWord(s))} کمی استراحت می‌کند</h1>
+      <p>تو دو درس از ${esc(restingNames(' یا '))} را خوب تمام کردی. حالا وقت ریاضی و کیمیا است، چون این دو مضمون به تمرین بیشتر ضرورت دارند.</p>
+      <p class="muted">${leftText(f)} دیگر مانده، بعد از آن ${esc(subjWord(s))} دوباره باز می‌شود.</p></section>
+      ${focusCard(f)}
+      <div class="subjects">${subjects().filter(x => groupOf(x.id) !== 'other' && allUnits(x).some(u => !U(u.id).passed)).map(x =>
+        `<button class="subject" data-s="${x.id}" style="--c:${x.color}"><span class="emo">${x.emoji}</span><span class="grow"><b>${esc(x.title)}</b></span><span class="chev">‹</span></button>`).join('')}</div>`;
+    $('#bk').onclick = home;
+    document.querySelectorAll('.subject[data-s]').forEach(b => b.onclick = () => subject(b.dataset.s));
+  }
+
   const unitState = (s, u) => {
     const list = allUnits(s), i = list.indexOf(u);
     if (U(u.id).passed) return 'done';
@@ -200,12 +290,14 @@
     if (online() && !token()) return login();
     if (!P.name) return welcome();
     showMenuButton(true);
-    const st = streak();
-    const subs = subjects().map(s => {
-      const list = allUnits(s), done = list.filter(u => U(u.id).passed).length;
-      return `<button class="subject" data-s="${s.id}" style="--c:${s.color}">
+    setCtx(null, null, 'home');
+    const st = streak(), f = focus();
+    const order = { math: 0, chem: 1, other: 2 };
+    const subs = subjects().slice().sort((a, b) => order[groupOf(a.id)] - order[groupOf(b.id)]).map(s => {
+      const list = allUnits(s), done = list.filter(u => U(u.id).passed).length, rest = f.locked && groupOf(s.id) === 'other';
+      return `<button class="subject ${rest ? 'resting' : ''}" data-s="${s.id}" style="--c:${s.color}">
         ${ringSvg(done, list.length, s.color, s.emoji)}
-        <span class="grow"><b>${esc(s.title)}</b><small>${fa(done)} از ${fa(list.length)} درس تمام شد</small>
+        <span class="grow"><b>${esc(s.title)}</b><small>${rest ? '⏸️ بعد از ریاضی و کیمیا باز می‌شود' : `${fa(done)} از ${fa(list.length)} درس تمام شد`}</small>
         <span class="bar sm"><b style="width:${list.length ? done / list.length * 100 : 0}%"></b></span></span>
         <span class="chev">‹</span></button>`;
     }).join('');
@@ -221,6 +313,7 @@
         </div>
       </section>
       <div class="card" id="todaybar"></div>
+      ${focusCard(f)}
       <h2>مضمون‌ها</h2>
       <div class="subjects">${subs}${soon}</div>
       ${dueNow().length ? `<button class="btn primary wide" id="rev">🔁 مرور امروز (${fa(Math.min(10, dueNow().length))} سؤال)</button>`
@@ -235,6 +328,8 @@
 
   function subject(sid) {
     const s = subjects().find(x => x.id === sid);
+    if (isResting(s)) return resting(s);
+    setCtx(s, null, 'list');
     const html = s.chapters.map(c => `<h2>${esc(c.title)}</h2><div class="units">` + c.units.map((u, i) => {
       const stt = unitState(s, u), x = U(u.id);
       const badge = stt === 'done' ? `<span class="badge good">✓ ${fa(Math.round(x.best * 100))}٪</span>`
@@ -249,6 +344,8 @@
   }
 
   function unit(s, u) {
+    if (isResting(s)) return resting(s);
+    setCtx(s, u, 'unit');
     const x = U(u.id);
     const step = (n, title, desc, state, id) => `<button class="step ${state}" id="${id}" ${state === 'locked' ? 'disabled' : ''}>
       <span class="num">${state === 'done' ? '✓' : fa(n)}</span><span class="grow"><b>${title}</b><small>${desc}</small></span></button>`;
@@ -280,6 +377,7 @@
 
   // full reading with short check questions inside it
   function reading(s, u) {
+    setCtx(s, u, 'read');
     const x = U(u.id);
     let checks = 0;
     const body = u.reading.map((b, i) => {
@@ -312,6 +410,7 @@
   }
 
   function lesson(s, u, i) {
+    setCtx(s, u, 'cards');
     const c = u.lesson[i], last = i === u.lesson.length - 1;
     app().innerHTML = `<button class="back" id="bk">› ${esc(u.title)}</button>
       <div class="dots">${u.lesson.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
@@ -430,6 +529,7 @@
   }
 
   function practice(s, u, extra) {
+    setCtx(s, u, 'practice');
     const x = U(u.id); let right = 0, seen = 0; const shown = new Set();
     const next = () => {
       if (right >= PRACTICE_GOAL) {
@@ -454,6 +554,7 @@
   }
 
   function test(s, u) {
+    setCtx(s, u, 'test');
     const x = U(u.id); const shownT = new Set(); const qs = Array.from({ length: TEST_LEN }, () => fresh(u, shownT));
     let i = 0, right = 0; const wrongs = [];
     const next = () => {
@@ -466,30 +567,41 @@
       $('#bk').onclick = () => unit(s, u);
     };
     const result = () => {
+      const before = focus();
       const score = right / qs.length, pass = score >= PASS;
       x.tests.push({ at: Date.now(), score }); x.best = Math.max(x.best || 0, score);
       const wasPassed = x.passed; if (pass) x.passed = true;
       if (pass) P.stars += 5; save();
       if (pass) confetti();
-      const list = allUnits(s), nextU = list[list.indexOf(u) + 1];
+      const list = allUnits(s), after = focus();
+      const nowResting = pass && !wasPassed && after.locked && !before.locked;
+      const reopened = pass && !wasPassed && before.locked && !after.locked;
+      const nextU = after.locked && groupOf(s.id) === 'other' ? null : list[list.indexOf(u) + 1];
+      const focusMsg = nowResting ? `<div class="card focus on"><b>🎯 حالا نوبت ریاضی و کیمیا است</b><p class="small">${fa(FOCUS.need)} درس ریاضی و ${fa(FOCUS.need)} درس کیمیا تمام کن تا ${esc(restingNames())} دوباره باز شوند. تو می‌توانی! 💪</p></div>`
+        : reopened ? `<div class="card focus"><b>🎉 آفرین! ${esc(restingNames())} دوباره باز شد</b><p class="small">ریاضی و کیمیا را خوب پیش بردی.</p></div>`
+        : after.locked && !wasPassed && pass ? `<p class="small muted">${leftText(after)} مانده تا ${esc(restingNames())} باز شوند.</p>` : '';
       app().innerHTML = `<section class="card center">
         <div class="big">${pass ? '🏆' : '💪'}</div>
         <h1>${fa(Math.round(score * 100))}٪</h1>
         <p>${fa(right)} از ${fa(qs.length)} سؤال درست.</p>
         <p><b>${pass ? (wasPassed ? 'باز هم قبول شدی! آفرین.' : 'قبول شدی! ۵ ستاره جایزه گرفتی ⭐') : `برای قبولی ${fa(60)}٪ لازم است. درس را یک بار دیگر نگاه کن و دوباره امتحان بده.`}</b></p>
         ${pass && nextU && !wasPassed ? `<p>درس بعدی باز شد: <b>${esc(nextU.title)}</b></p>` : ''}
+        ${focusMsg}
         ${pass && nextU ? `<button class="btn primary wide" id="nu">برو به درس بعدی</button>` : ''}
         ${!pass ? `<button class="btn primary wide" id="rl">دوباره درس را ببین</button><button class="btn ghost wide" id="rt">دوباره امتحان بده</button>` : ''}
+        ${nowResting ? '<button class="btn primary wide" id="hm">برو به ریاضی و کیمیا</button>' : ''}
         <button class="btn ghost wide" id="bk2">برگشت</button></section>`;
+      const hm = $('#hm'); if (hm) hm.onclick = home;
       const nu = $('#nu'); if (nu) nu.onclick = () => unit(s, nextU);
       const rl = $('#rl'); if (rl) rl.onclick = () => lesson(s, u, 0);
       const rt = $('#rt'); if (rt) rt.onclick = () => test(s, u);
-      $('#bk2').onclick = () => subject(s.id);
+      $('#bk2').onclick = () => (isResting(s) ? home() : subject(s.id));
     };
     next();
   }
 
   function review() {
+    setCtx(null, null, 'review');
     const items = dueNow().slice(0, 10);
     if (!items.length) return home();
     let i = 0, right = 0;
@@ -566,6 +678,7 @@
   }
   function confirmDel() { return window.confirm ? window.confirm('این یادداشت پاک شود؟') : true; }
   function notes() {
+    setCtx(null, null, 'notes');
     const list = Object.entries(NOTES()).sort((a, b) => (b[1].u || 0) - (a[1].u || 0));
     app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>📝 یادداشت‌های من</h1>
       <p class="muted small">برای هر درس یادداشت بنویس، یا یک یادداشت آزاد. یادداشت‌ها در گوشی‌ات ذخیره می‌شوند و با انترنت به لپ‌تاپ هم می‌روند.</p>
@@ -596,6 +709,7 @@
     return ENC;
   }
   function ency(qInit = '') {
+    setCtx(null, null, 'ency');
     app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>📚 دانشنامه</h1>
       <p class="muted small">هر موضوعی را جستجو کن: مثلاً «وتر»، «ایزوتوپ»، «پولینوم» یا «سکندر».</p>
       <input id="es" class="search" placeholder="جستجو..." value="${esc(qInit)}" autocomplete="off">
@@ -670,6 +784,7 @@
   }
   addEventListener('online', sendSketches);
   async function sketch() {
+    setCtx(null, null, 'sketch');
     const prompt = todayPrompt();
     const lessons = window.ART_LESSONS || [];
     app().innerHTML = `<button class="back" id="bk">› خانه</button><h1>🎨 نمایشگاه من</h1>
